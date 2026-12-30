@@ -335,6 +335,8 @@ build:
     environment:
       CC: "clang -arch x86_64"
       CXX: "clang++ -arch x86_64"
+      # Without this, configure tests Objective C with gcc, which fails under Rosetta and leaves out Metal GPU detection.
+      OBJC: "clang -arch x86_64"
       PKG_CONFIG_PATH: "{deps}/lib/pkgconfig:{deps}/gstreamer/lib/pkgconfig"
       PKG_CONFIG_LIBDIR: "{deps}/lib/pkgconfig:{deps}/gstreamer/lib/pkgconfig"
       FREETYPE_CFLAGS: "-I{deps}/include/freetype2"
