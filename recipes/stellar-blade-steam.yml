@@ -1,0 +1,21 @@
+# ─────────────────────────────────────────────────────────────
+#  Stellar Blade - via Steam
+#  Use:  gamey install stellar-blade
+# ─────────────────────────────────────────────────────────────
+name: Stellar Blade (Steam)
+description: Stellar Blade installed and started through Steam, on DirectX 12.
+author: Gamey
+kind: recipe
+protocol: 1
+
+uses:
+  - feature: steam-client
+  - feature: retina
+  - feature: steam-dpi
+  - recipe: stellar-blade-base
+
+launch:
+  program: C:\Program Files (x86)\Steam\steam.exe
+  arguments:
+    - -applaunch
+    - "3489700"

@@ -1,0 +1,107 @@
+# ─────────────────────────────────────────────────────────────
+#  Tested: stellar-blade-steam
+#  Written by Gamey, not by hand. After testing again:  gamey recipe lock stellar-blade-steam --note "…"
+# ─────────────────────────────────────────────────────────────
+name: "Tested: stellar-blade-steam"
+description: The engine, runtimes, features and patches stellar-blade-steam was last tested with.
+author: Gamey
+kind: lock
+protocol: 1
+recipe: stellar-blade-steam
+tested: "2026-12-31"
+note: "Played on an M3 Pro with controller (bottle feature gamepad), Metal HUD says Direct (direct-display bgr10), DLSS on, 1920x1200, max graphics, frame limit Auto; HDR output not working; short test"
+engine: "cx-wine-26.3 bfa58f76"
+
+runtimes:
+  d3dmetal: "4.0-beta4 slim"
+
+features:
+  - feature: command-q
+    version: 2.0
+    hash: dccee8702d80
+  - feature: d3dmetal-pso-fix
+    version: 2.1
+    hash: aff3c9b075c1
+    options: [timestamps]
+  - feature: dbghelp-dwarf-fix
+    version: 1.0
+    hash: 01b1ee2f4853
+  - feature: direct-display
+    version: 1.0
+    hash: d3de2030bf46
+    options: [bgr10]
+  - feature: game-arguments
+    version: 1.0
+    hash: 0a66fa921073
+  - feature: game-mode
+    version: 1.0
+    hash: dd2729881d37
+  - feature: metal
+    version: 1.1
+    hash: 45c232daa210
+  - feature: metalfx-dlss
+    version: 2.0
+    hash: 413200464a71
+    options: [nvidia]
+  - feature: msync-fixes
+    version: 1.0
+    hash: 1f18c38cca00
+  - feature: object-directory-fix
+    version: 1.0
+    hash: b5e8e883b1ca
+  - feature: raw-mouse
+    version: 1.0
+    hash: ed9f98d0a792
+  - feature: retina
+    version: 1.0
+    hash: e182be7e499e
+  - feature: rosetta-compat
+    version: 1.0
+    hash: 9247cb6a6e94
+  - feature: smooth-registry-save
+    version: 1.0
+    hash: 005701ecea43
+  - feature: steam-client
+    version: 1.0
+    hash: aef1ec813d50
+  - feature: steam-dpi
+    version: 1.0
+    hash: 2cacd6c1c0a4
+
+patches:
+  - patch: wine-d3dkmt-queryregistry
+    version: 1.0
+    hash: 3ac0739b9fc7
+  - patch: wine-dbghelp-dwarf-div
+    version: 1.0
+    hash: 58f86def0b18
+  - patch: wine-kernelbase-append-game-arguments
+    version: 1.0
+    hash: 89f1601c8ead
+  - patch: wine-mouselook
+    version: 1.0
+    hash: 4e9d4ab2aff6
+  - patch: wine-msync-server-waiter-node
+    version: 1.0
+    hash: 77585d52f2cd
+  - patch: wine-msync-waitall-rollback
+    version: 1.0
+    hash: 954453a491a6
+  - patch: wine-ntdll-syscall-log
+    version: 1.0
+    hash: 6954daf1e960
+  - patch: wine-portable-directory-boolean
+    version: 1.0
+    hash: 9c7f811b1eb8
+  - patch: wine-server-registry-save
+    version: 1.0
+    hash: 8f89556d5daf
+  - patch: wine-v1-canvas
+    version: 1.0
+    hash: 33d57c155761
+  - patch: wine-win32u-display-log
+    version: 1.0
+    hash: 802740252933
+  - patch: wine-winemac-command-q
+    version: 2.0
+    hash: 704d20b1f03c

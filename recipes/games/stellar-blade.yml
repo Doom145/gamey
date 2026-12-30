@@ -1,0 +1,13 @@
+# ─────────────────────────────────────────────────────────────
+#  Stellar Blade
+# ─────────────────────────────────────────────────────────────
+name: Stellar Blade
+description: Shift Up's action game (Unreal Engine 4). Needs a Steam account that owns it.
+author: Gamey
+kind: game
+protocol: 1
+
+installs:
+  - name: Steam
+    recipe: stellar-blade-steam
+    description: Through the one Steam all Steam games share.

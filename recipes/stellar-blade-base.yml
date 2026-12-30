@@ -1,0 +1,41 @@
+# ─────────────────────────────────────────────────────────────
+#  Stellar Blade - shared setup
+#  Unreal Engine 4, DirectX 12 on D3DMetal, DLSS on MetalFX (as in Hogwarts Legacy).
+#  Denuvo allows 5 different systems a day: recreating bottles or switching engines often may hit that limit.
+# ─────────────────────────────────────────────────────────────
+name: Stellar Blade – shared setup
+description: DirectX 12 on Metal, DLSS through MetalFX, Rosetta tweaks, raw mouse input and Game Mode for Stellar Blade.
+author: Gamey
+kind: recipe
+protocol: 1
+
+engine: cx-wine-26.3
+
+# The program that draws; SB.exe in the game folder only starts it.
+game_program: SB-Win64-Shipping.exe
+game_engine: unreal
+graphics_api: dx12
+
+wine:
+  sync: msync
+  architecture: 64-bit
+  windows_version: Windows 10
+
+uses:
+  - feature: metal
+  - feature: d3dmetal-pso-fix
+    options:
+      - timestamps   # real GPU timer (the HUD shows GPU time)
+  - feature: metalfx-dlss
+    options:
+      - nvidia
+  - feature: rosetta-compat
+  - feature: raw-mouse
+  - feature: game-mode
+  - feature: smooth-registry-save
+  - feature: object-directory-fix
+  - feature: msync-fixes
+  - feature: command-q
+  - feature: direct-display
+    options:
+      - bgr10
