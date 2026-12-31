@@ -1,0 +1,14 @@
+# ─────────────────────────────────────────────────────────────
+#  Granblue Fantasy: Relink
+# ─────────────────────────────────────────────────────────────
+name: "Granblue Fantasy: Relink"
+description: Cygames' action role-playing game. Needs a Steam account that owns it.
+author: Gamey
+kind: game
+protocol: 1
+wip: "not play-tested yet"
+
+installs:
+  - name: Steam
+    recipe: granblue-fantasy-relink-steam
+    description: Through the one Steam all Steam games share.

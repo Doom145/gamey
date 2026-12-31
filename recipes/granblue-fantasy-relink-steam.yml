@@ -1,0 +1,22 @@
+# ─────────────────────────────────────────────────────────────
+#  Granblue Fantasy: Relink - via Steam
+#  Use:  gamey install granblue-fantasy-relink
+# ─────────────────────────────────────────────────────────────
+name: "Granblue Fantasy: Relink (Steam)"
+description: "Granblue Fantasy: Relink installed and started through Steam, on DirectX 11."
+author: Gamey
+kind: recipe
+protocol: 1
+wip: "not play-tested yet"
+
+uses:
+  - feature: steam-client
+  - feature: retina
+  - feature: steam-dpi
+  - recipe: granblue-fantasy-relink-base
+
+launch:
+  program: C:\Program Files (x86)\Steam\steam.exe
+  arguments:
+    - -applaunch
+    - "881020"

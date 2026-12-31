@@ -1,0 +1,38 @@
+# ─────────────────────────────────────────────────────────────
+#  Granblue Fantasy: Relink - shared setup
+#  Cygames' own engine, DirectX 11 on D3DMetal. The game ships no DLSS, FSR or XeSS, so there is no upscaler to set up.
+#  NVAPI is switched off: with D3DMetal's nvapi64.dll the characters and the ground were not drawn (M3 Pro).
+# ─────────────────────────────────────────────────────────────
+name: "Granblue Fantasy: Relink – shared setup"
+description: "DirectX 11 on Metal, Rosetta tweaks, raw mouse input and Game Mode for Granblue Fantasy: Relink."
+author: Gamey
+kind: recipe
+protocol: 1
+wip: "not play-tested yet"
+
+engine: cx-wine-26.3
+
+game_program: granblue_fantasy_relink.exe
+graphics_api: dx11
+
+wine:
+  sync: msync
+  architecture: 64-bit
+  windows_version: Windows 10
+
+uses:
+  - feature: metal
+  - feature: rosetta-compat
+  - feature: raw-mouse
+  - feature: game-mode
+  - feature: smooth-registry-save
+  - feature: object-directory-fix
+  - feature: msync-fixes
+  - feature: command-q
+  - feature: direct-display
+    options:
+      - bgr10
+
+# With NVAPI present, characters and ground are missing, also when an Intel GPU is reported.
+dll_overrides:
+  nvapi64: disabled
