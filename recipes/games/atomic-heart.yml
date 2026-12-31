@@ -1,0 +1,14 @@
+# ─────────────────────────────────────────────────────────────
+#  Atomic Heart
+# ─────────────────────────────────────────────────────────────
+name: Atomic Heart
+description: Mundfish's first-person action game (Unreal Engine 4). Needs a Steam account that owns it.
+author: Gamey
+kind: game
+protocol: 1
+wip: "not play-tested yet"
+
+installs:
+  - name: Steam
+    recipe: atomic-heart-steam
+    description: Through the one Steam all Steam games share.

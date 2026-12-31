@@ -1,0 +1,41 @@
+# ─────────────────────────────────────────────────────────────
+#  Atomic Heart - shared setup
+#  Unreal Engine 4, DirectX 12 on D3DMetal, DLSS on MetalFX (with NVIDIA Streamline, as in Hogwarts Legacy).
+# ─────────────────────────────────────────────────────────────
+name: Atomic Heart – shared setup
+description: DirectX 12 on Metal, DLSS through MetalFX, Rosetta tweaks, raw mouse input and Game Mode for Atomic Heart.
+author: Gamey
+kind: recipe
+protocol: 1
+wip: "not play-tested yet"
+
+engine: cx-wine-26.3
+
+# The program that draws; AtomicHeart.exe in the game folder only starts it.
+game_program: AtomicHeart-Win64-Shipping.exe
+game_engine: unreal
+graphics_api: dx12
+
+wine:
+  sync: msync
+  architecture: 64-bit
+  windows_version: Windows 10
+
+uses:
+  - feature: metal
+  - feature: d3dmetal-pso-fix
+    options:
+      - timestamps   # real GPU timer (the HUD shows GPU time)
+  - feature: metalfx-dlss
+    options:
+      - nvidia
+  - feature: rosetta-compat
+  - feature: raw-mouse
+  - feature: game-mode
+  - feature: smooth-registry-save
+  - feature: object-directory-fix
+  - feature: msync-fixes
+  - feature: command-q
+  - feature: direct-display
+    options:
+      - bgr10

@@ -1,0 +1,22 @@
+# ─────────────────────────────────────────────────────────────
+#  Atomic Heart - via Steam
+#  Use:  gamey install atomic-heart
+# ─────────────────────────────────────────────────────────────
+name: Atomic Heart (Steam)
+description: Atomic Heart installed and started through Steam, on DirectX 12.
+author: Gamey
+kind: recipe
+protocol: 1
+wip: "not play-tested yet"
+
+uses:
+  - feature: steam-client
+  - feature: retina
+  - feature: steam-dpi
+  - recipe: atomic-heart-base
+
+launch:
+  program: C:\Program Files (x86)\Steam\steam.exe
+  arguments:
+    - -applaunch
+    - "668580"
