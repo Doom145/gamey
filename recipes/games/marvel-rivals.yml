@@ -1,0 +1,14 @@
+# ─────────────────────────────────────────────────────────────
+#  Marvel Rivals
+# ─────────────────────────────────────────────────────────────
+name: Marvel Rivals
+description: NetEase's free 6v6 hero shooter (Unreal Engine 5). Needs a Steam account. NetEase doesn't support Macs and banned some Mac and Linux players by mistake in 2024.
+author: Gamey
+kind: game
+protocol: 1
+wip: "it starts and DLSS runs on MetalFX, but no match has been play-tested yet."
+
+installs:
+  - name: Steam
+    recipe: marvel-rivals-steam
+    description: Through the one Steam all Steam games share.

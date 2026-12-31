@@ -352,6 +352,8 @@ dependencies:
           PKG_CONFIG_LIBDIR="{deps}/gstreamer/lib/pkgconfig" pkgconf --cflags --libs gstreamer-1.0 gstreamer-video-1.0 gstreamer-audio-1.0 gstreamer-tag-1.0
 
 build:
+  # Wine runs its checks of Apple's frameworks with OBJC. Without it configure takes gcc, which can't start in an Intel step
+  # when only the Command Line Tools are installed: Wine is then built without Metal, sees no display and no prefix can be made.
   - name: configure
     arch: x86_64
     cwd: build
@@ -365,7 +367,6 @@ build:
     environment:
       CC: "clang -arch x86_64"
       CXX: "clang++ -arch x86_64"
-      # Without this, configure tests Objective C with gcc, which fails under Rosetta and leaves out Metal GPU detection.
       OBJC: "clang -arch x86_64"
       PKG_CONFIG_PATH: "{deps}/lib/pkgconfig:{deps}/gstreamer/lib/pkgconfig"
       PKG_CONFIG_LIBDIR: "{deps}/lib/pkgconfig:{deps}/gstreamer/lib/pkgconfig"
@@ -376,6 +377,15 @@ build:
       SDL2_CFLAGS: "-I{deps}/include/SDL2"
       SDL2_LIBS: "-L{deps}/lib -lSDL2"
       LDFLAGS: "-L{deps}/lib"
+
+  # Missing Metal support doesn't stop configure or make, it only shows when no prefix can be set up. Stop here instead.
+  - name: check-metal
+    cwd: build
+    script: |
+      grep "^#define HAVE_MTLDEVICE_REGISTRYID 1" include/config.h || {
+        echo "Wine's configure didn't find Metal (HAVE_MTLDEVICE_REGISTRYID). See registryID in $PWD/config.log."
+        exit 1
+      }
 
   # Wine loads some libraries by file name at run time. On macOS, configure can't always work that name out:
   #   GnuTLS – found, but its name isn't recorded;  Vulkan – not installed here (not needed for D3DMetal; the name

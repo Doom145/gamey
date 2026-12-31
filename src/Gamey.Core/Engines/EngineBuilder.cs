@@ -355,6 +355,18 @@ public sealed class EngineBuilder
     /// </summary>
     public static string? AppleM4(IEnumerable<string> appleTools) => appleTools.Select(d => Path.Combine(d, "gm4")).FirstOrDefault(File.Exists);
 
+    /// <summary>
+    /// The compilers of an Intel step, unless its recipe names others. Without them a configure script takes gcc or g++, which
+    /// only look clang up (see <see cref="AppleToolDirs"/>) and fail with the Command Line Tools alone. Configure then doesn't
+    /// stop: it leaves out what it couldn't check. Bottles kept on an older recipe version need this, their recipes don't change.
+    /// </summary>
+    private static readonly IReadOnlyDictionary<string, string> IntelCompilers = new Dictionary<string, string>
+    {
+        ["CC"] = "clang -arch x86_64",
+        ["CXX"] = "clang++ -arch x86_64",
+        ["OBJC"] = "clang -arch x86_64",
+    };
+
     /// <summary>The environment every step starts from: managed tools first, then Apple's, then the caller's PATH, then the system's.
     /// With a compiler cache, its compiler links come before everything else.</summary>
     private Dictionary<string, string> Env(EngineDefinition engine, string id, string engineDir, CompilerCacheSetup? cache = null)
@@ -457,6 +469,7 @@ public sealed class EngineBuilder
         string X(string t) => BuildPlaceholders.Expand(t, vars);
         var cwd = step.Cwd == "build" ? vars["build"] : vars["source"];
         var env = new Dictionary<string, string>(baseEnv);
+        if (step.Arch == "x86_64") foreach (var (k, v) in IntelCompilers) env[k] = v;
         foreach (var (k, v) in step.Environment) env[k] = X(v);
 
         string file; var args = new List<string>();

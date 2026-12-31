@@ -40,6 +40,7 @@ public static class BottleSetup
             await SetupDownloads.FetchAsync(service.Home, settings.Downloads, progress, ct).ConfigureAwait(false);
             foreach (var d in settings.Downloads) done.Add(new Step($"downloaded {d.As}", null, null));
         }
+        if (sharedSteam) SharedSteam.PrepareForInstaller(service.Home);
         var n = 0;
         foreach (var inst in settings.Installs)
         {

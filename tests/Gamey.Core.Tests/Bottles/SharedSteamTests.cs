@@ -272,3 +272,57 @@ public sealed class SteamLoginStateTests
         finally { try { Directory.Delete(home, true); } catch (IOException) { } }
     }
 }
+
+/// <summary>Valve's installer refuses a folder that isn't empty, hidden files included.</summary>
+public sealed class SteamInstallerFolderTests : BottleTestBase
+{
+    private sealed class InstallerRunner(string home, FakeWineRunner wine) : IWineRunner
+    {
+        public string[]? Seen { get; private set; }
+        public Task<WineResult> RunAsync(WineCommand command, CancellationToken ct = default)
+        {
+            if (command.Args[0].EndsWith("SteamSetup.exe", StringComparison.Ordinal))
+                Seen = Directory.EnumerateFileSystemEntries(SharedSteam.Dir(home)).Select(f => Path.GetFileName(f)!).ToArray();
+            return wine.RunAsync(command, ct);
+        }
+    }
+
+    private async Task<string[]?> InstallAsync(params string[] leftovers)
+    {
+        var feature = Path.Combine(Recipes, "features", "steam-client.yml");
+        var installer = Path.Combine(SetupDownloads.DownloadsDir(Home), "SteamSetup.exe");
+        Directory.CreateDirectory(Path.GetDirectoryName(installer)!);
+        File.WriteAllText(installer, "installer");
+        var sha = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(File.ReadAllBytes(installer))).ToLowerInvariant();
+        File.WriteAllText(feature, System.Text.RegularExpressions.Regex.Replace(File.ReadAllText(feature), "sha256: [0-9a-f]{64}", "sha256: " + sha));
+
+        var runner = new InstallerRunner(Home, Wine);
+        var service = Service(runner: runner);
+        Assert.Equal(BottleStatus.Ready, (await service.CreateAsync("Steam", SharedSteam.ManagementRecipe)).Status);
+        foreach (var name in leftovers) File.WriteAllText(Path.Combine(SharedSteam.Dir(Home), name), "left");
+        await BottleSetup.RunAsync(service, "steam");
+        return runner.Seen;
+    }
+
+    [Fact]
+    public async Task The_installer_gets_an_empty_folder() => Assert.Empty((await InstallAsync())!);
+
+    [Fact]
+    public async Task What_an_older_Gamey_and_the_Finder_left_there_is_cleared_first() =>
+        Assert.Empty((await InstallAsync(".machine-guid", ".gamey-lock", ".gamey-login.reg", ".DS_Store"))!);
+
+    [Fact]
+    public void Files_of_an_older_Gamey_keep_their_content_when_they_move_out()
+    {
+        const string guid = "6f1c1f0e-3c57-4a53-9d0e-0d5f3b1f7a11";
+        Directory.CreateDirectory(SharedSteam.Dir(Home));
+        File.WriteAllText(Path.Combine(SharedSteam.Dir(Home), ".machine-guid"), guid + "\n");
+        File.WriteAllText(Path.Combine(SharedSteam.Dir(Home), ".gamey-login.reg"), "login");
+        File.WriteAllText(Path.Combine(SharedSteam.Dir(Home), ".gamey-lock"), $"{Environment.ProcessId} cs2-steam");
+        Assert.Equal(guid, SharedSteam.MachineGuid(Home));   // another id would make Steam ask for the login again
+        Assert.Equal(guid, SharedSteam.MachineGuid(Home));
+        Assert.Equal("login", File.ReadAllText(SharedSteam.LoginStateFile(Home)));
+        Assert.Equal("cs2-steam", SharedSteam.Holder(Home)?.Bottle);
+        Assert.Empty(Directory.EnumerateFileSystemEntries(SharedSteam.Dir(Home)));
+    }
+}

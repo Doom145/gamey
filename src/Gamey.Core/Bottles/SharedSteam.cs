@@ -26,7 +26,30 @@ public static partial class SharedSteam
     public static bool ManagementHolds(string home) => Holder(home) is { } h && IsManagement(h.Bottle);
 
     public static string Dir(string home) => Path.Combine(home, "shared", "steam");
-    public static string LockFile(string home) => Path.Combine(Dir(home), ".gamey-lock");
+    public static string LockFile(string home) => OwnFile(home, ".gamey-lock");
+
+    /// <summary>
+    /// Gamey's own files about the shared Steam lie next to its folder, not in it: Valve's installer only takes an empty folder.
+    /// Gamey 1.0.5 and older kept them inside; such a file is the newest one and moves out, so the login and the lock stay valid.
+    /// </summary>
+    private static string OwnFile(string home, string name)
+    {
+        var file = Path.Combine(home, "shared", name);
+        var old = Path.Combine(Dir(home), name);
+        if (File.Exists(old))
+            try { File.Move(old, file, overwrite: true); }
+            catch (FileNotFoundException) { /* another Gamey (app or command line) has just moved it */ }
+        return file;
+    }
+
+    /// <summary>Makes the shared folder ready for Valve's installer: moves Gamey's own files out and removes what the Finder leaves in a folder it showed.</summary>
+    public static void PrepareForInstaller(string home)
+    {
+        _ = (MachineGuidFile(home), LoginStateFile(home), LockFile(home));
+        File.Delete(Path.Combine(Dir(home), ".DS_Store"));
+    }
+
+    private static string MachineGuidFile(string home) => OwnFile(home, ".machine-guid");
 
     /// <summary>
     /// Steam encrypts its saved login with the machine id (<c>MachineGuid</c>), and Wine makes a new random one in every
@@ -35,9 +58,9 @@ public static partial class SharedSteam
     /// </summary>
     public static string MachineGuid(string home)
     {
-        var file = Path.Combine(Dir(home), ".machine-guid");
+        var file = MachineGuidFile(home);
         if (File.Exists(file) && Guid.TryParse(File.ReadAllText(file).Trim(), out var existing)) return existing.ToString();
-        Directory.CreateDirectory(Dir(home));
+        Directory.CreateDirectory(Path.GetDirectoryName(file)!);
         var guid = Guid.NewGuid().ToString();
         File.WriteAllText(file, guid + "\n");
         return guid;
@@ -155,7 +178,7 @@ public static partial class SharedSteam
     // first-run screens don't come back). A new or recreated prefix has none of that, so Steam asked for the login again.
     // Those values are read out of the prefix's user.reg and kept next to the shared Steam; a prefix without them gets them back.
 
-    public static string LoginStateFile(string home) => Path.Combine(Dir(home), ".gamey-login.reg");
+    public static string LoginStateFile(string home) => OwnFile(home, ".gamey-login.reg");
 
     private const string SteamKey = @"Software\\Valve\\Steam";   // user.reg writes every backslash twice
     private static readonly string[] KeptTopValues = ["AutoLoginUser", "RememberPassword", "CompletedOOBEStage1"];
@@ -222,7 +245,7 @@ public static partial class SharedSteam
         catch (IOException) { return false; }
         if (state is null) return false;
         var file = LoginStateFile(home);
-        Directory.CreateDirectory(Dir(home));
+        Directory.CreateDirectory(Path.GetDirectoryName(file)!);
         if (File.Exists(file) && File.ReadAllText(file) == state) return true;
         var temp = file + ".tmp";
         File.WriteAllText(temp, state);
@@ -281,9 +304,10 @@ public static partial class SharedSteam
     {
         if (Holder(home) is { } h && h.Bottle != bottle)
             throw new BottleException($"Steam is running in bottle '{h.Bottle}'. Stop that one first, because all Steam games share one Steam.");
-        Directory.CreateDirectory(Dir(home));
+        var file = LockFile(home);
+        Directory.CreateDirectory(Path.GetDirectoryName(file)!);
         // The Wine process id isn't known yet; Gamey's own is enough to tell a live lock from a stale one while it runs.
-        File.WriteAllText(LockFile(home), $"{Environment.ProcessId} {bottle}");
+        File.WriteAllText(file, $"{Environment.ProcessId} {bottle}");
     }
 
     /// <summary>Records the started program's pid, so the lock outlives the Gamey process that started it.</summary>

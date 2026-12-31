@@ -408,6 +408,21 @@ public class EngineBuilderTests : IDisposable
     }
 
     [Fact]
+    public async Task Intel_steps_get_compilers_that_start_there_unless_the_recipe_names_its_own()
+    {
+        File.WriteAllText(Path.Combine(Home, "allow-compile"), "");
+        const string Say = "script: |\n      echo \"$CC|$CXX|$OBJC\" > \"{build}/";
+        WriteRecipes(EngineYaml($"  - name: intel\n    arch: x86_64\n    {Say}intel.txt\"\n"
+            + $"  - name: own\n    arch: x86_64\n    environment:\n      OBJC: mine\n    {Say}own.txt\"\n"
+            + $"  - name: native\n    {Say}native.txt\""));
+        await Builder().BuildAsync(Resolve());
+        string Said(string file) => File.ReadAllText(Path.Combine(Home, "work", "mini", "build", "wine", file)).Trim();
+        Assert.Equal("clang -arch x86_64|clang++ -arch x86_64|clang -arch x86_64", Said("intel.txt"));   // not gcc: it can't start there without Xcode
+        Assert.Equal("clang -arch x86_64|clang++ -arch x86_64|mine", Said("own.txt"));
+        Assert.DoesNotContain("x86_64", Said("native.txt"));
+    }
+
+    [Fact]
     public async Task A_folder_with_a_space_keeps_the_engine_but_nothing_is_built_in_it()
     {
         var home = Path.Combine(_dir, "Application Support", "Gamey");

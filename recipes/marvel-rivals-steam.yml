@@ -1,0 +1,29 @@
+# ─────────────────────────────────────────────────────────────
+#  Marvel Rivals - via Steam
+#  Use:  gamey install marvel-rivals
+# ─────────────────────────────────────────────────────────────
+name: Marvel Rivals (Steam)
+description: Marvel Rivals installed and started through Steam, on DirectX 12.
+author: Gamey
+kind: recipe
+protocol: 1
+wip: "It starts and DLSS runs on MetalFX, but no match has been play-tested yet."
+
+uses:
+  - feature: steam-client
+  - feature: retina
+  - feature: steam-dpi
+  - recipe: marvel-rivals-base
+
+environment:
+  # 150% for Steam and the game's launcher: at steam-dpi's 200% the launcher is wider than a MacBook's screen, and there is
+  # only one value for all programs. The launcher ignores Qt's own scale settings. The game itself keeps 100%.
+  WINE_APP_DPI: "144:steam.exe;steamwebhelper.exe;gameoverlayui64.exe;steamerrorreporter64.exe;steamservice.exe;MarvelRivals_Launcher.exe"
+  # The launcher (Qt) draws without a render thread of its own: with one, the start button and headings had no text at 150%.
+  QSG_RENDER_LOOP: "basic"
+
+launch:
+  program: C:\Program Files (x86)\Steam\steam.exe
+  arguments:
+    - -applaunch
+    - "2767030"
