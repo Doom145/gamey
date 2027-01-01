@@ -19,6 +19,8 @@ internal static class RecipeCommands
 
         Console.WriteLine($"Recipe: {name}");
         Terminal.Wip(WorkInProgress.Read(file));
+        if (r.IsMacOS || r.Store is not null)
+            Console.WriteLine($"Platform: {r.Platform}" + (r.Store is { } store ? $", from {Stores.Find(store.Name)?.Title}{(store.AppId is null ? "" : $" ({store.AppId})")}" : ""));
         if (r.Engine is not null)
         {
             var fp = r.EngineFingerprint;

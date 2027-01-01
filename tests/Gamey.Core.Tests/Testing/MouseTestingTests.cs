@@ -158,7 +158,7 @@ public class DefinitionTests
     public void The_shipped_mouse_test_is_valid()
     {
         var def = TestDefinition.Load(RealTest);
-        Assert.Empty(def.Validate().Where(p => p.IsError));
+        Assert.DoesNotContain(def.Validate(), p => p.IsError);
         Assert.Equal("mouse-input", def.Id);
         Assert.Equal(["stock", "mouselook", "mouselook-raw"], def.Arms.Select(a => a.Name));
         Assert.True(def.Arms[2].Hardware);

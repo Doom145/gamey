@@ -7,6 +7,7 @@ author: Gamey
 kind: game
 protocol: 1
 wip: "it starts and DLSS runs on MetalFX, but no match has been play-tested yet."
+free: true
 
 installs:
   - name: Steam

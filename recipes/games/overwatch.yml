@@ -6,6 +6,7 @@ description: Blizzard's team shooter. Choose where you own it.
 author: Gamey
 kind: game
 protocol: 1
+free: true
 
 installs:
   - name: Battle.net

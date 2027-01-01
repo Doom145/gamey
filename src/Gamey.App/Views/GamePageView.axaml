@@ -37,7 +37,7 @@
             <StackPanel Grid.Column="1" Spacing="2" VerticalAlignment="Center">
               <TextBlock Classes="title" Text="{Binding Title}" />
               <TextBlock Classes="wrap" Text="{Binding Description}" Margin="0,2,0,0" />
-              <WrapPanel><TextBlock Text="{Binding State}" Foreground="{Binding StateTone}" FontWeight="SemiBold" Margin="0,0,8,0" /><TextBlock Text="{Binding VersionLine}" /></WrapPanel>
+              <WrapPanel><TextBlock Text="{Binding State}" Foreground="{Binding StateTone}" FontWeight="SemiBold" Margin="0,0,8,0" /><ItemsControl Classes="tags" ItemsSource="{Binding Kinds}" Margin="0,0,8,0" IsVisible="{Binding Kinds.Count}" /><TextBlock Text="{Binding VersionLine}" /></WrapPanel>
             </StackPanel>
             <Button Grid.Column="2" Classes="pill pri big" Content="{Binding Action}" Command="{Binding ActCommand}" IsEnabled="{Binding CanAct}" c:Spot.Id="game.action" />
             <ProgressBar Grid.ColumnSpan="3" Classes="bar" Height="4" MinHeight="4" CornerRadius="2" VerticalAlignment="Bottom" Margin="0,0,0,-9" IsIndeterminate="{Binding ShowsBusy}" IsVisible="{Binding ShowsBusy}" />
@@ -87,8 +87,11 @@
           </Grid>
         </StackPanel>
       </Border>
-      <Border Classes="card" CornerRadius="16" IsVisible="{Binding IsWip}">
-        <TextBlock Classes="wrap" Margin="16,11"><Run Text="Still being worked on:" Foreground="#FFCF87" FontWeight="SemiBold" FontVariations="wght=600, opsz=17" /><Run Text=" " /><Run Text="{Binding Wip, Mode=OneWay}" /></TextBlock>
+      <Border Classes="card" CornerRadius="16" BorderBrush="#FFCF87" BorderThickness="2" IsVisible="{Binding IsWip}">
+        <StackPanel Margin="16,10" Spacing="2">
+          <TextBlock Text="⚠ Work in progress" Foreground="#FFCF87" FontSize="18" LineHeight="23" FontWeight="SemiBold" FontVariations="wght=600, opsz=18" />
+          <TextBlock Classes="wrap" Text="{Binding Wip}" />
+        </StackPanel>
       </Border>
 
       <c:AutoGrid MinColumn="380" Gap="18">

@@ -42,7 +42,8 @@ package (`scripts/collect-licenses.py`).
 ## How it is signed
 
 Every program and library on its own, from the inside out, with the hardened runtime. The entitlements are `allow-jit`
-(.NET) and `audio-input` (macOS asks the app a game was started from for the microphone). Without a Developer ID certificate
+(.NET), `audio-input` (macOS asks the app a game was started from for the microphone) and `automation.apple-events` (Finder
+moves a removed Mac game to the Trash). Without a Developer ID certificate
 the script signs for this Mac only.
 
 To try the app like on a new Mac, without touching your own settings:

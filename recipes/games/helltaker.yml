@@ -1,0 +1,14 @@
+# ─────────────────────────────────────────────────────────────
+#  Helltaker
+# ─────────────────────────────────────────────────────────────
+name: Helltaker
+description: vanripper's short puzzle game about sharply dressed demon girls.
+author: Gamey
+kind: game
+protocol: 1
+free: true
+
+installs:
+  - name: Steam for Mac
+    recipe: helltaker-steam-mac
+    description: The Mac version. Free, with your Steam account. Needs Steam for Mac, not the Steam that Gamey sets up for Windows games.

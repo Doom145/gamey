@@ -12,7 +12,7 @@ namespace Gamey.Core.Recipes;
 /// </summary>
 public sealed partial class RecipeResolver
 {
-    private static readonly string[] MetaKeys = ["name", "description", "author", "kind", "uses", "engine", "game_program", "shader_warmup", "patches", "options", "needs_engine", "swaps_engine", "conflicts", "icon", "icon_sha256", "wip", "installs", "tests", "native", "wine_dlls", "debug",
+    private static readonly string[] MetaKeys = ["name", "description", "author", "kind", "platform", "store", "uses", "engine", "game_program", "shader_warmup", "patches", "options", "needs_engine", "swaps_engine", "conflicts", "icon", "icon_sha256", "wip", "free", "installs", "tests", "native", "wine_dlls", "debug",
         "version", "scope", "game_engine", "graphics_api", "recipe", "tested", "note", "runtimes", "features"];
     private readonly string _root;
 
@@ -66,6 +66,8 @@ public sealed partial class RecipeResolver
         /// <summary>Engines a feature takes instead of the recipe's own: a variant of it with something more built in.</summary>
         public Dictionary<string, (string Engine, string File, int Line)> EngineSwaps { get; } = new();
         public SourcedValue? GameProgram { get; set; }
+        public SourcedValue? Platform { get; set; }
+        public (StoreUse Use, string File, int Line)? Store { get; set; }
         /// <summary>"feature:option" switched off for one run (gamey start --try -feature:option), and the ones that were found.</summary>
         public HashSet<string> WithoutOptions { get; init; } = new();
         public HashSet<string> WithoutOptionsSeen { get; } = new();
@@ -153,6 +155,7 @@ public sealed partial class RecipeResolver
         ExpandGameProgram(ctx);
         if (ctx.RootKind == KeyHints.Recipe)
         {
+            CheckPlatform(rootPath, ctx);
             CheckScopes(ctx);
             CheckShaderWarmupFeature(rootPath, ctx);
         }

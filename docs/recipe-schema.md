@@ -61,6 +61,18 @@ Lines starting with `#` are notes for people. Indent with **spaces** (never tabs
 Features also take `version`, `scope`, `needs_engine`, `swaps_engine`, `conflicts`, `patches`, `native`, `wine_dlls`, `tests`, `options` and `debug`
 (below). Patches, engines, tests and games have their own keys; `recipe-style.md` lists every kind's keys in order.
 
+### Windows or Mac, and which store
+`platform: windows` (the default) runs a game in Wine, `platform: macos` starts a Mac app. `store:` says where the game comes from.
+Together they tell Windows Steam in Wine (`windows` + `steam`) from Steam for Mac (`macos` + `steam`):
+
+```yaml
+store:
+  name: steam          # steam, app-store, battlenet, hoyoplay, gryphlink, website
+  app_id: "2357570"    # the game's number there (Steam and App Store)
+```
+
+A Mac game also needs `protocol: 2` and `launch: app:`; see [new-game.md](new-game.md#7-a-game-that-is-a-mac-app) and the table in [protocol.md](protocol.md#3a-platform-and-store).
+
 ## How recipes combine
 - A recipe gets everything from what it `uses`, then adds its own. **Your own settings win.**
 - Lists (`setup`, `launch.arguments`) are added together (base first); everything else is replaced.
@@ -321,9 +333,13 @@ Everything else stays where it was: **setups** (`recipes/*.yml`, how a bottle is
 
 On the command line: `gamey games` lists games, `gamey install overwatch --via Steam` makes the bottle.
 
+### Free games
+
+`free: true` marks a game that costs nothing to get and play, whichever install is picked. The app shows a “Free” label (next to “Native” for Mac games and the store) and can list only free games under **Not installed**. Leave it out for games that must be bought and for demos and trials; in-game purchases don't matter.
+
 ### Work in progress
 
-A game or setup recipe that runs but isn't finished can say so with `wip: true`, or `wip: "what is missing"`, right after `protocol:`. The CLI prints a warning (`gamey install`, `gamey start`, `gamey recipe inspect`) and the app says so on the game's page. Remove the line once the setup is play-tested and locked.
+A game or setup recipe that runs but isn't finished can say so with `wip: true`, or `wip: "what is missing"`, right after `protocol:`. The CLI prints a warning (`gamey install`, `gamey start`, `gamey recipe inspect`) and the app shows a big warning on the game's page. When a game can be installed in several ways, put `wip` into the setup recipe that isn't finished: the warning then belongs to that way only. Remove the line once the setup is play-tested and locked.
 
 ### Icons
 

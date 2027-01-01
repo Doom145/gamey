@@ -9,6 +9,9 @@ author: Gamey
 kind: recipe
 protocol: 1
 
+store:
+  name: hoyoplay
+
 uses:
   - recipe: petitplanet-base
   - feature: retina

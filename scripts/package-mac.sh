@@ -111,6 +111,7 @@ cat > "$APP/Contents/Info.plist" <<PLIST
   <key>NSHighResolutionCapable</key><true/>
   <key>NSRemovableVolumesUsageDescription</key><string>Your games can be kept on an external drive.</string>
   <key>NSDownloadsFolderUsageDescription</key><string>Gamey picks up Apple’s Game Porting Toolkit here after you download it.</string>
+  <key>NSAppleEventsUsageDescription</key><string>Gamey asks Finder to move a Mac game to the Trash when you remove it.</string>
   <key>NSMicrophoneUsageDescription</key><string>Games you start with Gamey use the microphone for voice chat.</string>
 </dict>
 </plist>
@@ -118,6 +119,7 @@ PLIST
 
 # ----- signing, from the inside out: every program and library on its own, the app last
 # What .NET needs under the hardened runtime is allow-jit. macOS asks the app a game was started from for the microphone.
+# apple-events: Finder moves a removed Mac game to the Trash.
 ENTITLEMENTS="$OUT/entitlements.plist"
 cat > "$ENTITLEMENTS" <<PLIST
 <?xml version="1.0" encoding="UTF-8"?>
@@ -126,6 +128,7 @@ cat > "$ENTITLEMENTS" <<PLIST
 <dict>
   <key>com.apple.security.cs.allow-jit</key><true/>
   <key>com.apple.security.device.audio-input</key><true/>
+  <key>com.apple.security.automation.apple-events</key><true/>
 </dict>
 </plist>
 PLIST

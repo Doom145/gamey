@@ -8,9 +8,9 @@ author: Gamey
 kind: lock
 protocol: 1
 recipe: endfield-steam
-tested: "2026-12-29"
-note: "Tested on D3DMetal 4.0 beta 4 through Overwatch 2 (DirectX 12), Petit Planet and Arknights: Endfield (DirectX 11), all played without issues"
-engine: "cx-wine-26.3 f469a386"
+tested: "2026-12-31"
+note: "Tested on D3DMetal 4.0 beta 4 through Overwatch 2 (DirectX 12), Petit Planet and Arknights: Endfield (DirectX 11), all played without issues (2026-12-29). Lock renewed for Gamey 1.1.0 with the rebuilt engine: the player says the games still run, no separate round recorded."
+engine: "cx-wine-26.3 4e70a943"
 
 runtimes:
   d3dmetal: "4.0-beta4 slim"

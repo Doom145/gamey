@@ -74,7 +74,7 @@ public static class Look
     public static Point Centre(Window window, Visual of) => of.TranslatePoint(new Point(of.Bounds.Width / 2, of.Bounds.Height / 2), window)!.Value;
 
     private static bool Says(Button button, string text) => Avalonia.Automation.AutomationProperties.GetName(button) == text
-        || button.GetVisualDescendants().OfType<TextBlock>().Any(t => Words(t) == text);
+        || button.GetVisualDescendants().OfType<TextBlock>().Where(t => t.Parent is not Border { Classes: var c } || !c.Contains("tag")).Any(t => Words(t) == text);
 
     /// <summary>With a question open the page below it can't be reached.</summary>
     private static bool Behind(Window window, Visual button) =>

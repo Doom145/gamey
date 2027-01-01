@@ -1,0 +1,28 @@
+# ─────────────────────────────────────────────────────────────
+#  Metal for Mac apps
+#  Switches of Apple's Metal for a game that is a Mac app. Nothing is loaded into the game: they are settings macOS reads
+#  when the game starts. For Windows games use the feature metal (D3DMetal).
+# ─────────────────────────────────────────────────────────────
+name: Metal (Mac apps)
+description: Apple's Metal performance overlay and checks for games that run on macOS itself.
+author: Gamey
+kind: feature
+protocol: 2
+version: 1
+scope:
+  platform: macos
+
+options:
+  hud:
+    description: Show Apple's Metal performance overlay (MTL_HUD_ENABLED=1) with frame rate and GPU time.
+    environment:
+      MTL_HUD_ENABLED: "1"
+      MTL_HUD_DISABLE_MENU_BAR: "1"
+
+debug:
+  metal-native-validation:
+    description: Logs misuse of Metal by the game (Metal API and shader validation); slow.
+    kind: log
+    environment:
+      MTL_DEBUG_LAYER: "1"
+      MTL_SHADER_VALIDATION: "1"

@@ -1,0 +1,33 @@
+# ─────────────────────────────────────────────────────────────
+#  Wuthering Waves - the Windows version, via Steam
+#  For testing only, the Mac version is the one to play.
+#  Steam brings only Kuro's launcher (0.8 GB); the launcher downloads 66 GB and the game another 24 GB.
+#  Use:  gamey install wuthering-waves --via Steam
+# ─────────────────────────────────────────────────────────────
+name: Wuthering Waves (Steam)
+description: The Windows version of Wuthering Waves, installed and started through Steam. For testing only.
+author: Gamey
+kind: recipe
+protocol: 1
+wip: "NOT REALLY PLAYABLE, for testing only. Play the Mac version from the App Store instead. With DirectX 12, water shows up where there is none; DirectX 11 has only been tried briefly. It downloads about 90 GB, and the anti-cheat doesn't support Wine: use it at your own risk."
+
+platform: windows
+store:
+  name: steam
+  app_id: "3513350"
+
+uses:
+  - feature: steam-client
+  - feature: retina
+  - feature: steam-dpi
+  - recipe: wuthering-waves-base
+
+environment:
+  # steam-dpi's list plus Kuro's launcher and its web view; the game itself keeps 100%.
+  WINE_APP_DPI: "192:steam.exe;steamwebhelper.exe;gameoverlayui64.exe;steamerrorreporter64.exe;steamservice.exe;launcher.exe;launcher_main.exe;launcher_updater.exe;msedgewebview2.exe"
+
+launch:
+  program: C:\Program Files (x86)\Steam\steam.exe
+  arguments:
+    - -applaunch
+    - "3513350"

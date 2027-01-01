@@ -50,6 +50,8 @@ public sealed partial class BottleService
             ? await SettingsForRunAsync(bottle, options.DebugTags, options.TryOptions, ct).ConfigureAwait(false)
             : bottle.Config.Settings;
 
+        if (settings.IsMacOS) throw new BottleException($"{bottle.Config.Name} is a Mac app. It has no Wine, so nothing of Windows can run in it.");
+
         var usesEngine = settings.Engine is not null && settings.EngineFingerprint is not null;
         var built = usesEngine ? new EngineStore(Home).WineFor(settings.Engine!, settings.EngineFingerprint!) : null;
         var wine = options.WineOverride ?? _locator.Locate(settings.Wine.Program, settings.Wine.Version, built, usesEngine)
@@ -156,6 +158,7 @@ public sealed partial class BottleService
     public async Task<StartResult> StartAsync(string slug, string? program = null, IReadOnlyList<string>? arguments = null, RunOptions? options = null, CancellationToken ct = default)
     {
         options ??= new RunOptions();
+        if (Get(slug) is { Config.Settings.IsMacOS: true } mac) return await StartMacAsync(mac, program, arguments, options, ct).ConfigureAwait(false);
         var plan = await PlanAsync(slug, options, ct).ConfigureAwait(false);
         var bottle = plan.Bottle;
         var settings = plan.Settings;
@@ -204,6 +207,7 @@ public sealed partial class BottleService
     /// </summary>
     public async Task<int> StopAsync(string slug, CancellationToken ct = default)
     {
+        if (Get(slug) is { Config.Settings.IsMacOS: true } mac) { await StopMacAsync(mac, ct).ConfigureAwait(false); return 0; }
         // Closing needs no inserted library, and one that is missing would keep wineserver from starting.
         var plan = await PlanAsync(slug, new RunOptions { RemoveEnvironment = [BottleSettings.InsertLibraries] }, ct).ConfigureAwait(false);
         var server = Path.Combine(Path.GetDirectoryName(plan.Wine)!, "wineserver");

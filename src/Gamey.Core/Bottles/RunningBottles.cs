@@ -13,8 +13,25 @@ public static class RunningBottles
 {
     public static string ServerDirName(ulong device, ulong inode) => $"server-{device:x}-{inode:x}";
 
-    /// <summary>The slugs of the bottles whose wineserver is running.</summary>
-    public static async Task<IReadOnlySet<string>> FindAsync(IEnumerable<Bottle> bottles, CancellationToken ct = default)
+    /// <summary>The slugs of the bottles whose wineserver, or whose Mac app, is running.</summary>
+    public static async Task<IReadOnlySet<string>> FindAsync(IEnumerable<Bottle> bottles, CancellationToken ct = default, Native.NativeApps? apps = null)
+    {
+        var all = bottles.ToList();
+        var mac = all.Where(b => b.Config.Settings.IsMacOS).ToList();
+        var windows = await FindWineAsync(all.Except(mac), ct).ConfigureAwait(false);
+        return mac.Count == 0 ? windows : windows.Concat(await FindMacAsync(mac, apps ?? Native.NativeApps.Shared, ct).ConfigureAwait(false)).ToHashSet();
+    }
+
+    private static async Task<List<string>> FindMacAsync(List<Bottle> bottles, Native.NativeApps apps, CancellationToken ct)
+    {
+        var on = new List<string>();
+        foreach (var b in bottles)
+            if (b.Config.Settings.MacAppKey is { } id && await apps.FindAsync(id, ct).ConfigureAwait(false) is { } app
+                && (await apps.PidsAsync(app, ct).ConfigureAwait(false)).Count > 0) on.Add(b.Slug);
+        return on;
+    }
+
+    private static async Task<IReadOnlySet<string>> FindWineAsync(IEnumerable<Bottle> bottles, CancellationToken ct)
     {
         var list = bottles.Where(b => Directory.Exists(b.Layout.Prefix)).ToList();
         if (list.Count == 0) return new HashSet<string>();

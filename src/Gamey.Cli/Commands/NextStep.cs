@@ -38,6 +38,8 @@ internal static class NextStep
                 return ["Next: Wine wasn't found. Install it or set GAMEY_WINE=/path/to/wine, then:", $"  gamey bottle init {b.Slug}"];
             case BottleStatus.Failed:
                 return [$"Setting up Wine failed. The reason is in {b.Layout.InitLog}", "Once that is fixed, try again:", $"  gamey bottle init {b.Slug}"];
+            case BottleStatus.Ready when s.IsMacOS && service.MacAppAsync(b).GetAwaiter().GetResult() is null:
+                return ["Next: get the game from its store, then start it.", $"  1. gamey store {b.Slug}", $"  2. gamey start {b.Slug}"];
             case BottleStatus.Ready when BottleSetup.NeedsInstaller(b):
                 return ["Next: install the launcher (its window opens), then start it.", $"  1. gamey bottle setup {b.Slug}", $"  2. gamey start {b.Slug}"];
             case BottleStatus.Ready:

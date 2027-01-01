@@ -9,6 +9,9 @@ author: Gamey
 kind: recipe
 protocol: 1
 
+store:
+  name: battlenet
+
 uses:
   - recipe: overwatch-base
   - feature: battlenet-client

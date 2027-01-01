@@ -9,6 +9,10 @@ kind: recipe
 protocol: 1
 wip: "Runs on DirectX 11, but frame rate and input latency are still being tuned."
 
+store:
+  name: steam
+  app_id: "730"
+
 uses:
   - feature: steam-client
   - feature: retina

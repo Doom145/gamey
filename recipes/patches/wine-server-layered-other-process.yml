@@ -1,0 +1,76 @@
+# ─────────────────────────────────────────────────────────────
+#  server: a web view of another process shows up in a layered window
+#  Layered windows report a 1x1 surface so that nobody draws into them. That also clipped away the children that belong
+#  to another process, such as the Edge WebView2 page that is the whole window of Kuro's launcher: the window stayed white.
+#  Touches: server/window.c
+#  From dw-proton, commit cb75ed7b00 (its website refuses downloads, so the change is kept here).
+# ─────────────────────────────────────────────────────────────
+name: "server: other processes can draw their children in layered windows"
+description: A launcher whose window is a web view (WebView2 in a layered window) shows its page instead of staying white.
+author: shxrrydw, based on patches by Lily (dw-proton)
+kind: patch
+protocol: 1
+version: 1
+scope: generic
+target: wine
+base: crossover-26.3
+license: LGPL-2.1-or-later
+source:
+  sha256: e1c6e4363202900936d860fc664fe14d371a575f4faf0d171bad6d7d4e99a3bb
+  strip: 1
+  diff: |
+    diff --git a/server/window.c b/server/window.c
+    index 28e7828ef9..4e7ef3e21d 100644
+    --- a/server/window.c
+    +++ b/server/window.c
+    @@ -1244,12 +1244,13 @@ static struct region *clip_children( struct window *parent, struct window *last,
+     
+     
+     /* set the region to the client rect clipped by the window rect, in parent-relative coordinates */
+    -static void set_region_client_rect( struct region *region, struct window *win )
+    +static void set_region_client_rect( struct region *region, struct window *win, struct process *process )
+     {
+         struct rectangle rect;
+     
+         intersect_rect( &rect, &win->window_rect, &win->client_rect );
+    -    intersect_rect( &rect, &rect, &win->surface_rect );
+    +    if (!(win->paint_flags & PAINT_HAS_LAYERED_SURFACE) || !win->thread || win->thread->process == process)
+    +        intersect_rect( &rect, &rect, &win->surface_rect );
+         set_region_rect( region, &rect );
+     }
+     
+    @@ -1276,6 +1277,7 @@ static inline struct window *get_top_clipping_window( struct window *win )
+     /* compute the visible region of a window, in window coordinates */
+     static struct region *get_visible_region( struct window *win, unsigned int flags )
+     {
+    +    struct process *process = win->thread ? win->thread->process : NULL;
+         struct region *tmp = NULL, *region;
+         int offset_x, offset_y;
+     
+    @@ -1295,7 +1297,7 @@ static struct region *get_visible_region( struct window *win, unsigned int flags
+     
+         if ((flags & DCX_PARENTCLIP) && !is_desktop_window( win->parent ))
+         {
+    -        set_region_client_rect( region, win->parent );
+    +        set_region_client_rect( region, win->parent, process );
+             offset_region( region, -win->parent->client_rect.left, -win->parent->client_rect.top );
+         }
+         else if (flags & DCX_WINDOW)
+    @@ -1305,7 +1307,7 @@ static struct region *get_visible_region( struct window *win, unsigned int flags
+         }
+         else
+         {
+    -        set_region_client_rect( region, win );
+    +        set_region_client_rect( region, win, process );
+             if (win->win_region && !intersect_window_region( region, win )) goto error;
+         }
+     
+    @@ -1336,7 +1338,7 @@ static struct region *get_visible_region( struct window *win, unsigned int flags
+                 offset_x += win->client_rect.left;
+                 offset_y += win->client_rect.top;
+                 offset_region( region, win->client_rect.left, win->client_rect.top );
+    -            set_region_client_rect( tmp, win );
+    +            set_region_client_rect( tmp, win, process );
+                 if (win->win_region && !intersect_window_region( tmp, win )) goto error;
+                 if (!intersect_region( region, region, tmp )) goto error;
+                 if (is_region_empty( region )) break;

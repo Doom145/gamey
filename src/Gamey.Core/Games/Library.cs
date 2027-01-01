@@ -17,12 +17,15 @@ public static class Library
     /// How one way of getting a game stands: its bottle (if any) and, for a setup on the shared Steam, the Steam app it
     /// starts (-applaunch) and whether Steam already has it downloaded.
     /// </summary>
-    public sealed record InstallState(GameInstall Install, Bottle? Bottle, bool UsesSharedSteam, string? SteamAppId, SteamApp? SteamApp)
+    /// <param name="MacAppId">What a Mac game is looked for by (NativeApps.KeyOf): its bundle id or "steam:number"; null for a Windows game.</param>
+    /// <param name="MacApp">That app, when it is installed.</param>
+    public sealed record InstallState(GameInstall Install, Bottle? Bottle, bool UsesSharedSteam, string? SteamAppId, SteamApp? SteamApp,
+        Recipes.StoreUse? Store = null, bool IsMacOS = false, string? MacAppId = null, Native.NativeApp? MacApp = null)
     {
         public bool InSharedSteam => SteamApp is { Installed: true };
     }
 
-    public static IReadOnlyList<InstallState> InstallStates(GameDefinition game, IReadOnlyList<Bottle> all, string recipesRoot, string? home)
+    public static IReadOnlyList<InstallState> InstallStates(GameDefinition game, IReadOnlyList<Bottle> all, string recipesRoot, string? home, Native.NativeApps? macApps = null)
     {
         var apps = home is null ? [] : SteamApps.Installed(home);
         var resolver = new Recipes.RecipeResolver(recipesRoot);
@@ -31,16 +34,21 @@ public static class Library
         {
             var bottle = all.Where(b => string.Equals(b.Config.Recipe, i.Recipe, StringComparison.OrdinalIgnoreCase))
                 .OrderByDescending(b => b.Status == BottleStatus.Ready).FirstOrDefault();
-            bool steam = false; string? appId = null;
+            bool steam = false, mac = false; string? appId = null, macId = null; Recipes.StoreUse? store = null; Native.NativeApp? macApp = null;
             var file = Path.Combine(recipesRoot, (i.Recipe ?? "") + ".yml");
             if (File.Exists(file))
             {
                 var r = resolver.Resolve(File.ReadAllText(file), file);
+                mac = r.IsMacOS;
+                store = r.Store;
+                macId = mac ? Native.NativeApps.KeyOf(store?.Name, store?.AppId, r.Get("launch.app")) : null;
+                if (macId is not null) macApp = (macApps ?? Native.NativeApps.Shared).FindAsync(macId).GetAwaiter().GetResult();
                 steam = r.Features.Any(f => f.Name == SharedSteam.Feature);
                 var args = r.Effective.FirstOrDefault(e => e.Path == "launch.arguments")?.Values.Select(v => v.Text).ToList() ?? [];
-                appId = steam ? SteamApps.AppIdOf(args) : null;
+                appId = !steam ? null : store?.Name == Recipes.Stores.Steam ? store.AppId : SteamApps.AppIdOf(args);   // recipes without `store:` say it only in what they start
+                if (steam) store ??= new Recipes.StoreUse(Recipes.Stores.Steam, appId);
             }
-            list.Add(new InstallState(i, bottle, steam, appId, appId is null ? null : apps.FirstOrDefault(a => a.AppId == appId)));
+            list.Add(new InstallState(i, bottle, steam, appId, appId is null ? null : apps.FirstOrDefault(a => a.AppId == appId), store, mac, macId, macApp));
         }
         return list;
     }
@@ -51,7 +59,9 @@ public static class Library
         var mine = BottlesOf(game, all);
         if (mine.Count == 0)
             return installs?.Any(s => s.InSharedSteam) == true ? "In Steam · needs a bottle" : "Not installed";
-        if (mine.Any(b => b.Status == BottleStatus.Ready)) return "Ready";
+        // A Mac game's bottle is ready at once; the game itself still has to come from its store.
+        if (mine.Any(b => b.Status == BottleStatus.Ready && !(b.Config.Settings.IsMacOS && installs?.Any(s => s.Bottle?.Slug == b.Slug && s.MacApp is null) == true))) return "Ready";
+        if (mine.Any(b => b.Status == BottleStatus.Ready)) return "Waiting for its store";
         if (mine.Any(b => b.Status == BottleStatus.NeedsRuntime)) return "Needs Apple's D3DMetal";
         if (mine.Any(b => b.Status == BottleStatus.NeedsEngine)) return "Needs its engine built";
         if (mine.Any(b => b.Status == BottleStatus.NeedsWine)) return "Needs Wine";

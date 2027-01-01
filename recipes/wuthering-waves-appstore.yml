@@ -1,0 +1,23 @@
+# ─────────────────────────────────────────────────────────────
+#  Wuthering Waves - from the Mac App Store
+#  Kuro Games' own version for Apple silicon Macs, about 23 GB. No Wine: Gamey opens the store page and starts the app.
+#  Use:  gamey bottle create <name> --recipe wuthering-waves-appstore
+# ─────────────────────────────────────────────────────────────
+name: Wuthering Waves (Mac App Store)
+description: Wuthering Waves as Kuro Games offers it for Apple silicon Macs, installed from the App Store.
+author: Gamey
+kind: recipe
+protocol: 2
+
+platform: macos
+store:
+  name: app-store
+  app_id: "6475033368"
+
+game_engine: unreal
+
+uses:
+  - feature: metal-native
+
+launch:
+  app: com.kurogame.wutheringwaves.global

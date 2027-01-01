@@ -8,6 +8,10 @@ author: Gamey
 kind: recipe
 protocol: 1
 
+store:
+  name: steam
+  app_id: "4732690"
+
 uses:
   - feature: steam-client
   - recipe: endfield-base

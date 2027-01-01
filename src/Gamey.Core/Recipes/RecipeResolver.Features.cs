@@ -64,7 +64,7 @@ public sealed partial class RecipeResolver
     /// </summary>
     public IReadOnlyList<FeatureFit> FeatureFits(ResolveResult recipe)
     {
-        var facts = new FixScope.RecipeFacts(recipe.GameProgram, recipe.GameEngine, recipe.GraphicsApi, recipe.Get("wine.sync"));
+        var facts = new FixScope.RecipeFacts(recipe.GameProgram, recipe.GameEngine, recipe.GraphicsApi, recipe.Get("wine.sync"), recipe.Platform);
         var list = new List<FeatureFit>();
         foreach (var name in FeatureNames())
         {

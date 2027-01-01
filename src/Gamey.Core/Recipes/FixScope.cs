@@ -9,9 +9,10 @@ namespace Gamey.Core.Recipes;
 /// </summary>
 public sealed class FixScope
 {
-    /// <summary>Keys a scope may have, with what they mean. The first four are checked against the recipe.</summary>
+    /// <summary>Keys a scope may have, with what they mean. The first five are checked against the recipe.</summary>
     public static readonly IReadOnlyDictionary<string, string> Keys = new Dictionary<string, string>
     {
+        ["platform"] = "what the game runs on (windows, macos), checked against the recipe's platform; without it: windows",
         ["game"] = "the game programs it acts on (e.g. Endfield.exe), checked against the recipe's game_program",
         ["game_engine"] = "the game engines it works with (unity, unreal, …), checked against the recipe's game_engine",
         ["graphics_api"] = "the DirectX versions it works with (dx11, dx12), checked against the recipe's graphics_api",
@@ -77,11 +78,15 @@ public sealed class FixScope
     /// <summary>
     /// What the recipe says about its game, to compare a scope with. Null fields are unknown and never warned about.
     /// </summary>
-    public sealed record RecipeFacts(string? GameProgram, IReadOnlyList<string> GameEngine, IReadOnlyList<string> GraphicsApi, string? Sync);
+    public sealed record RecipeFacts(string? GameProgram, IReadOnlyList<string> GameEngine, IReadOnlyList<string> GraphicsApi, string? Sync, string Platform = Platforms.Windows);
+
+    /// <summary>Works on this platform. A scope that doesn't name one is for Windows games, `generic` too: those fixes act on Wine.</summary>
+    public bool Fits(string platform) => Of("platform") is { Count: > 0 } p ? p.Contains(platform) : platform == Platforms.Windows;
 
     /// <summary>Why this scope doesn't fit the recipe, or null when it fits (or nothing can be compared).</summary>
     public string? Mismatch(RecipeFacts facts)
     {
+        if (!Fits(facts.Platform)) return facts.Platform == Platforms.MacOS ? "it is for Windows games in Wine, and this one is a Mac app" : "it is for Mac apps, and this game runs in Wine";
         if (Generic) return null;
         var why = new List<string>();
         if (Of("game") is { Count: > 0 } games && facts.GameProgram is { } program && !games.Contains(program, StringComparer.OrdinalIgnoreCase))

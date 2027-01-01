@@ -158,7 +158,7 @@ public sealed partial class ShellViewModel : ViewModelBase
 
     // ---------------------------------------------------------------- reading the disk
 
-    private sealed record Snapshot(IReadOnlyList<(GameDefinition Game, IReadOnlyList<SetupState> Setups, string Wip)> Games, IReadOnlyList<Bottle> Bottles, IReadOnlySet<string> Running, bool DriveOff, bool SteamReady);
+    private sealed record Snapshot(IReadOnlyList<(GameDefinition Game, IReadOnlyList<SetupState> Setups, string Wip)> Games, IReadOnlyList<Bottle> Bottles, IReadOnlySet<string> Running, bool DriveOff, bool SteamReady, Core.Native.MacSteamState MacSteam);
 
     private async Task<Snapshot> ReadAsync()
     {
@@ -166,10 +166,11 @@ public sealed partial class ShellViewModel : ViewModelBase
         var off = Work.IsDriveMissing();
         var bottles = off ? [] : service.List();
         var games = GameDefinition.LoadAll(Work.RecipesRoot).Select(g => (g,
-            (IReadOnlyList<SetupState>)Core.Games.Library.InstallStates(g, bottles, Work.RecipesRoot, off ? null : Work.Home).Select(s => SetupState.Read(s, bottles, Work)).ToList(),
+            (IReadOnlyList<SetupState>)Core.Games.Library.InstallStates(g, bottles, Work.RecipesRoot, off ? null : Work.Home)
+                .Select(s => SetupState.Read(s, bottles, Work) with { Wip = GameItem.WipText(g.WipWarning(Work.RecipesRoot, s.Install.Name)) }).ToList(),
             GameItem.WipText(g.WipWarning(Work.RecipesRoot)))).ToList();
         var running = off ? new HashSet<string>() : await RunningBottles.FindAsync(bottles).ConfigureAwait(false);
-        return new Snapshot(games, bottles, running, off, !off && !SharedSteam.NeedsInstall(Work.Home) && SharedSteam.SignedIn(Work.Home));
+        return new Snapshot(games, bottles, running, off, !off && !SharedSteam.NeedsInstall(Work.Home) && SharedSteam.SignedIn(Work.Home), await Core.Native.NativeApps.Shared.SteamStateAsync().ConfigureAwait(false));
     }
 
     /// <summary>Reads the games, bottles and Steam from disk (in the background) and shows them.</summary>
@@ -183,9 +184,9 @@ public sealed partial class ShellViewModel : ViewModelBase
 
         var old = _recipes == Updates.Generation ? All.ToDictionary(g => g.Id) : [];   // other recipes: other texts and icons too
         _recipes = Updates.Generation;
-        All = s.Games.Select(g => old.TryGetValue(g.Game.Id, out var was) && GameItem.Signature(was.Setups) == GameItem.Signature(g.Setups) && was.Wip == g.Wip && was.Title == g.Game.Title
+        All = s.Games.Select(g => old.TryGetValue(g.Game.Id, out var was) && GameItem.Signature(was.Setups) == GameItem.Signature(g.Setups) && was.Wip == g.Wip && was.Title == g.Game.Title && was.Free == g.Game.Free
             ? was : new GameItem(g.Game, g.Setups, g.Wip, Work.Home, Pictures)).ToList();
-        (Bottles, Running, DriveOff, Steam.IsReady) = (s.Bottles, s.Running, s.DriveOff, s.SteamReady);
+        (Bottles, Running, DriveOff, Steam.IsReady, Steam.Mac) = (s.Bottles, s.Running, s.DriveOff, s.SteamReady, s.MacSteam);
         Loaded = true;
         if (!SteamIcon.HasImage) { var home = Work.Home; SteamIcon.Load(() => Task.FromResult(Pictures.SteamIcon(home))); }
         if (!DriveOff)
@@ -209,10 +210,11 @@ public sealed partial class ShellViewModel : ViewModelBase
         {
             var bottles = Bottles;
             var home = Work.Home;
+            var macApps = All.SelectMany(g => g.Setups).Select(s => s.MacAppId).OfType<string>().Distinct().ToList();
             var (off, running, apps, signedIn) = await Task.Run(async () =>
             {
                 var gone = Work.IsDriveMissing();
-                return (gone, gone ? new HashSet<string>() : await RunningBottles.FindAsync(bottles), gone ? "" : AppsSignature(home), !gone && !SharedSteam.NeedsInstall(home) && SharedSteam.SignedIn(home));
+                return (gone, gone ? new HashSet<string>() : await RunningBottles.FindAsync(bottles), gone ? "" : AppsSignature(home) + await MacAppsSignature(macApps) + (await Core.Native.NativeApps.Shared.SteamStateAsync()).Signature, !gone && !SharedSteam.NeedsInstall(home) && SharedSteam.SignedIn(home));
             });
             await Game.LookForControllerAsync();
             if (off != DriveOff || apps != _apps) { _apps = apps; await RefreshAsync(); return; }
@@ -228,6 +230,14 @@ public sealed partial class ShellViewModel : ViewModelBase
 
     private static string AppsSignature(string home) => string.Join(",", SteamApps.Installed(home).Select(a => $"{a.AppId}{(a.Installed ? "+" : "-")}"));
 
+    /// <summary>Which Mac games are installed: their stores tell nobody when they are done.</summary>
+    private static async Task<string> MacAppsSignature(IEnumerable<string> ids)
+    {
+        var there = new List<string>();
+        foreach (var id in ids) if (await Core.Native.NativeApps.Shared.FindAsync(id) is not null) there.Add("|" + id);
+        return string.Concat(there);
+    }
+
     /// <summary>Counts how big games outside Steam are: once per bottle, one after another, and never while something runs.</summary>
     private async Task MeasureAsync()
     {
@@ -235,7 +245,7 @@ public sealed partial class ShellViewModel : ViewModelBase
         _measuring = true;
         try
         {
-            foreach (var b in All.SelectMany(g => g.Setups).Where(s => s is { Stage: Stage.Ready, Steam: false }).Select(s => s.Bottle!).ToList())
+            foreach (var b in All.SelectMany(g => g.Setups).Where(s => s is { Stage: Stage.Ready, Steam: false, Mac: false }).Select(s => s.Bottle!).ToList())
             {
                 if (!Work.Memory.NeedsMeasuring(b.Slug)) continue;
                 if (Running.Count > 0 || Queue.Current is not null) return;   // later: it would take disk time from the game
@@ -271,7 +281,7 @@ public sealed partial class ShellViewModel : ViewModelBase
         return g.Stage switch
         {
             Stage.Unfinished => ("Not finished", Ink.Wait),
-            Stage.Prepared => (g.Main!.Steam ? "Download" : "Install", Ink.Wait),
+            Stage.Prepared => (g.Main!.Steam || g.Main.MacStore is not null ? "Download" : "Install", Ink.Wait),
             Stage.Ready when g.Main!.NewerRecipe => ("Update", Ink.New),
             _ => ("", Ink.Quiet),
         };
@@ -421,7 +431,7 @@ public sealed partial class ShellViewModel : ViewModelBase
     {
         if (setup >= g.Setups.Count) return;
         var s = g.Setups[setup];
-        if (!Setup.PartsReady || Work.NeedsStorageChoice) { Setup.Resume(); return; }
+        if (!s.Mac && !Setup.PartsReady || Work.NeedsStorageChoice) { Setup.Resume(); return; }   // a Mac game needs nothing from Apple's toolkit
         if (s.Steam && !Steam.IsReady) { Setup.OpenSteam(); return; }
         Problem = "";
         var root = Work.RecipesRoot;
@@ -437,6 +447,11 @@ public sealed partial class ShellViewModel : ViewModelBase
             }
             if (bottle.Status == BottleStatus.Failed) bottle = await service.InitializeAsync(bottle.Slug, ct);
             await FinishAsync(service, bottle, job, ct);
+            if (s.MacStore is not null && await service.MacAppAsync(bottle, ct) is null)
+            {
+                var next = await service.OpenStoreAsync(bottle.Slug, ct);
+                Avalonia.Threading.Dispatcher.UIThread.Post(() => { Game.AwaitStore(s); Say(next); });
+            }
         }));
         OpenGame(g, setup);
     }
@@ -498,6 +513,9 @@ public sealed partial class ShellViewModel : ViewModelBase
     {
         if (games.Count > 0) Removing = new RemoveDialogViewModel(this, games);
     }
+
+    /// <summary>Asks before the download of a Steam game without a bottle is deleted.</summary>
+    public void AskDelete(SteamApp app, IconViewModel icon) => Removing = new RemoveDialogViewModel(this, app, icon);
 
     /// <summary>Which of the running bottles would be in the way: a game whose bottle is changed or deleted has to be closed first.</summary>
     public void RequireClosed(string title, string slug)

@@ -45,10 +45,10 @@ matters, a workaround and its cause. Don't repeat what a line or the extension's
 
 | Kind | Order after the first four |
 |---|---|
-| recipe | `wip`, `icon`, `engine`, `game_program`, `game_engine`, `graphics_api`, `wine`, `uses`, `shader_warmup`, `environment`, `registry`, `dll_overrides`, `setup`, `launch` |
+| recipe | `wip`, `icon`, `platform`, `store`, `engine`, `game_program`, `game_engine`, `graphics_api`, `wine`, `uses`, `shader_warmup`, `environment`, `registry`, `dll_overrides`, `setup`, `launch` |
 | feature | `version`, `scope`, `icon`, `uses`, `needs_engine`, `swaps_engine`, `conflicts`, `patches`, `native`, `wine_dlls`, `wine`, `environment`, `registry`, `dll_overrides`, `setup`, `launch`, `tests`, `options`, `debug` |
 | patch | `version`, `scope`, `target`, `base`, `license`, `source`, `after`, `provides` |
-| game | `icon`, `installs` |
+| game | `wip`, `free`, `icon`, `installs` |
 | lock | written by `gamey recipe lock`: `recipe`, `tested`, `note`, `engine`, `runtimes`, `features`, `patches` |
 
 Engines and tests follow the order of their build and their test (sources and programs come last).

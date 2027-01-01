@@ -1,8 +1,10 @@
 using System.Text.Json.Nodes;
 using Gamey.Cli;
 using Gamey.Core.Bottles;
+using Gamey.Core.Native;
 using Gamey.Core.Storage;
 using Gamey.Core.Tests.Bottles;
+using Gamey.Core.Util;
 
 // Commands print to the one console and read GAMEY_HOME, so these tests run one after the other.
 [assembly: CollectionBehavior(DisableTestParallelization = true)]
@@ -23,7 +25,35 @@ public abstract class CliTestBase : BottleTestBase, IDisposable
     protected List<int> Killed { get; } = [];
     protected bool KillWorks { get; set; } = true;
 
-    protected CliTestBase() => Environment.SetEnvironmentVariable("GAMEY_HOME", Home);
+    protected List<string> Ran { get; } = [];
+    private string MacSteamDir => Path.Combine(Home, "mac-steam");
+    private string MacApps => Path.Combine(Home, "mac-apps");
+
+    protected CliTestBase()
+    {
+        Environment.SetEnvironmentVariable("GAMEY_HOME", Home);
+        // No test sees or opens the apps and the Steam of the Mac it runs on.
+        NativeApps.Shared = new NativeApps
+        {
+            Folders = [MacApps], Steam = new MacSteam { Dir = MacSteamDir },
+            Run = (file, args, _) => { Ran.Add(Path.GetFileName(file) + " " + string.Join(' ', args)); return Task.FromResult(new ProcResult(0, "", "")); },
+        };
+    }
+
+    /// <summary>Steam for Mac with a downloaded game.</summary>
+    protected void MacDownload(string appId, string name)
+    {
+        App(Path.Combine(MacApps, "Steam.app"), MacSteam.BundleId);
+        App(Path.Combine(MacSteamDir, "steamapps", "common", name, "game.app"), "com.Company.ProductName");
+        File.WriteAllText(Path.Combine(MacSteamDir, "steamapps", $"appmanifest_{appId}.acf"), $"\"appid\" \"{appId}\"\n\"name\" \"{name}\"\n\"StateFlags\" \"4\"\n\"installdir\" \"{name}\"\n\"SizeOnDisk\" \"5\"\n");
+
+        static void App(string path, string id)
+        {
+            Directory.CreateDirectory(Path.Combine(path, "Contents", "MacOS"));
+            File.WriteAllText(Path.Combine(path, "Contents", "Info.plist"), $"<plist><dict><key>CFBundleIdentifier</key><string>{id}</string><key>CFBundleExecutable</key><string>G</string></dict></plist>");
+            File.WriteAllText(Path.Combine(path, "Contents", "MacOS", "G"), "");
+        }
+    }
 
     void IDisposable.Dispose()
     {

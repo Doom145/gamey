@@ -8,6 +8,10 @@ author: Gamey
 kind: recipe
 protocol: 1
 
+store:
+  name: steam
+  app_id: "2357570"
+
 uses:
   - feature: steam-client
   - recipe: overwatch-base

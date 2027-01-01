@@ -1,0 +1,18 @@
+# ─────────────────────────────────────────────────────────────
+#  Tested: wuthering-waves-appstore
+#  Written by Gamey, not by hand. After testing again:  gamey recipe lock wuthering-waves-appstore --note "…"
+# ─────────────────────────────────────────────────────────────
+name: "Tested: wuthering-waves-appstore"
+description: The engine, runtimes, features and patches wuthering-waves-appstore was last tested with.
+author: Gamey
+kind: lock
+protocol: 1
+recipe: wuthering-waves-appstore
+tested: "2026-12-31"
+note: "Starts from Gamey with the Metal HUD on an M3 Max; login and longer play not recorded."
+engine: ""
+
+features:
+  - feature: metal-native
+    version: 1.0
+    hash: 44136fa355b3

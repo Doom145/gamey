@@ -142,3 +142,46 @@ feature lists under `patches:`. See [recipe-schema.md](recipe-schema.md) for eve
 If the game stutters when something new appears, add `- feature: shader-warmup`. Gamey then records what the game draws
 and builds those pipelines before the next start. Unity games can also add a `shader_warmup:` block, so that the
 game's whole shader set is built and not just what was played. See [shader-warmup.md](shader-warmup.md).
+
+## 7. A game that is a Mac app
+
+Nothing above applies: there is no Wine, engine or prefix. The recipe says so with `platform: macos`, names the store and
+the app's bundle id, and uses only features whose scope says `platform: macos`. Example: `wuthering-waves-appstore.yml`.
+
+```yaml
+kind: recipe
+protocol: 2                       # needed for platform: macos
+
+platform: macos
+store:
+  name: app-store
+  app_id: "6475033368"            # the number in the App Store address
+
+uses:
+  - feature: metal-native         # Metal HUD (option hud) and Metal validation (debug tag)
+
+launch:
+  app: com.kurogame.wutheringwaves.global
+```
+
+The bundle id of an installed app: `mdls -name kMDItemCFBundleIdentifier /Applications/<Game>.app`. Then:
+
+```sh
+gamey install <game>              # makes the bottle (settings and logs only)
+gamey store <bottle>              # opens the App Store page (or Steam); click Get (Install) there
+gamey start <bottle> --try metal-native:hud
+```
+
+A game from Steam for Mac needs no `launch:`, its Steam number is enough (example: `helltaker-steam-mac.yml`):
+
+```yaml
+platform: macos
+store:
+  name: steam
+  app_id: "1289310"
+```
+
+Gamey starts it directly, not through Steam, so that the Metal settings reach the game, and opens Steam first when it is closed.
+
+Gamey can't install from the App Store by itself; it opens the page and notices when the app is complete. Such games are
+installed on the Mac's own disk, often much larger than the store says (Wuthering Waves: 3.4 GB in the store, 23 GB installed).

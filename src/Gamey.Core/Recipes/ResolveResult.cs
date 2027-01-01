@@ -178,6 +178,11 @@ public sealed class ResolveResult
     /// <summary>Source patches for the engine, in the order they must be applied.</summary>
     public List<Gamey.Core.Engines.ResolvedPatch> Patches { get; } = new();
     public string? Engine { get; set; }
+    /// <summary>What the game runs on (see <see cref="Platforms"/>).</summary>
+    public string Platform { get; set; } = Platforms.Windows;
+    public bool IsMacOS => Platform == Platforms.MacOS;
+    /// <summary>Where the game comes from (`store:`), or null when the recipe doesn't say.</summary>
+    public StoreUse? Store { get; set; }
     /// <summary>The recipe's game_program (e.g. Overwatch.exe), which features use as {game_program}.</summary>
     public string? GameProgram { get; set; }
     public Gamey.Core.Engines.EngineDefinition? EngineDefinition { get; set; }

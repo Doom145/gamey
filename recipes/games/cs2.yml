@@ -7,6 +7,7 @@ author: Gamey
 kind: game
 protocol: 1
 wip: "it runs on DirectX 11, but frame rate and input latency are still being tuned."
+free: true
 
 installs:
   - name: Steam

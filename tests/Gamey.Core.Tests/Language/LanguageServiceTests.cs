@@ -100,7 +100,17 @@ public class LanguageServiceTests
         var c = Service.Complete(Path.Combine(Root, "features", "zz-new.yml"), "", 0, 0);
         var t = Assert.Single(c, x => x.Kind == ItemKind.Snippet);
         Assert.Contains("kind: feature", t.Insert);
-        Assert.Contains($"protocol: {KeyHints.CurrentProtocol}", t.Insert);
+        Assert.Contains($"protocol: {KeyHints.UsualProtocol}", t.Insert);
+    }
+
+    [Fact]
+    public void An_empty_recipe_offers_templates_for_mac_games_that_fit_the_protocol()
+    {
+        var file = Path.Combine(Root, "zz-new.yml");
+        var all = Service.Complete(file, "", 0, 0).Where(x => x.Kind == ItemKind.Snippet).OrderBy(x => x.SortText, StringComparer.Ordinal).ToList();
+        Assert.Equal(["New recipe file", "New recipe file: Mac game from Steam", "New recipe file: Mac game from the App Store"], all.Select(x => x.Label));
+        foreach (var t in all.Skip(1))
+            Assert.True(new RecipeResolver(Root).Resolve(System.Text.RegularExpressions.Regex.Replace(t.Insert, @"\$\{\d+:([^}]*)\}", "$1"), file).IsMacOS);
     }
 
     [Fact]

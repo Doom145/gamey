@@ -22,6 +22,7 @@
         </ScrollViewer>
       </Border>
       <Border Classes="card" CornerRadius="14" Padding="14,6" IsVisible="{Binding HasDownloads}"><CheckBox Content="{Binding DownloadText}" IsChecked="{Binding Purge}" /></Border>
+      <Border Classes="card" CornerRadius="14" Padding="14,6" IsVisible="{Binding HasApps}"><CheckBox Content="{Binding AppText}" IsChecked="{Binding RemoveApps}" /></Border>
       <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Right">
         <Button Name="Keep" Classes="pill" Height="40" Padding="20,0" FontSize="14" Content="{Binding Keep}" Command="{Binding CloseCommand}" />
         <Button Classes="pill danger" Height="40" Padding="22,0" FontSize="14" Content="{Binding Yes}" Command="{Binding RemoveCommand}" IsEnabled="{Binding CanRemove}" />

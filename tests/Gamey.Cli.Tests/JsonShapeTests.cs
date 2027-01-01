@@ -37,8 +37,8 @@ public class JsonShapeTests : CliTestBase
         Assert.NotEmpty(games);
         foreach (var g in games)
         {
-            Has(g, "id:text", "title:text", "state:text", "installed:yes/no", "file:text", "installs:list", "bottles:list");
-            foreach (var i in g!["installs"]!.AsArray()) Has(i, "name:text", "recipe:text");
+            Has(g, "id:text", "title:text", "state:text", "installed:yes/no", "file:text", "installs:list", "bottles:list", "free:yes/no");
+            foreach (var i in g!["installs"]!.AsArray()) Has(i, "name:text", "recipe:text", "platform:text");
         }
         var states = games.SelectMany(g => g!["installs"]!.AsArray()).Select(i => i!["playtest"]).OfType<JsonNode>().ToList();
         Assert.NotEmpty(states);
@@ -61,8 +61,35 @@ public class JsonShapeTests : CliTestBase
         var home = (await Ok("home", "show", "--json")).Json;
         Has(home, "home:text", "bottles:text", "problems:list");
         Assert.Equal(Path.GetFullPath(Home), (string?)home["home"]);
-        Has((await Ok("steam", "--json")).Json, "folder:text", "installed:yes/no", "management:map", "apps:list");
+        var steam = (await Ok("steam", "--json")).Json;
+        Has(steam, "folder:text", "installed:yes/no", "management:map", "apps:list", "mac:map");
+        Has(steam["mac"], "installed:yes/no", "signed_in:yes/no", "open:yes/no", "apps:list");
         Has((await Ok("schema", "export")).Json, "protocol:number", "kinds:list", "places:map", "renamed:list", "values:map", "help:map");
+    }
+
+    [Fact]
+    public async Task A_mac_game_waits_for_its_store_then_goes_with_its_app()
+    {
+        WriteRecipe("macgame", "name: M\nkind: recipe\nprotocol: 2\nplatform: macos\nstore:\n  name: steam\n  app_id: \"123\"\n");
+        await Ok("bottle", "create", "m", "--recipe", "macgame");
+        var b = Assert.Single((await Ok("bottle", "list", "--json")).Json.AsArray());
+        Has(b, "platform:text", "store:map", "app_installed:yes/no");
+        Assert.False((bool)b!["app_installed"]!);
+
+        MacDownload("123", "Mac Game");
+        Assert.True((bool)(await Ok("bottle", "list", "--json")).Json[0]!["app_installed"]!);
+        var app = Assert.Single((await Ok("steam", "--json")).Json["mac"]!["apps"]!.AsArray());
+        Has(app, "appid:text", "name:text", "installed:yes/no", "size:number", "games:list", "setups:list");
+        await Ok("steam", "open", "--mac");
+        Assert.Contains(Ran, r => r.StartsWith("open ") && r.EndsWith("Steam.app"));
+
+        Assert.Contains("Steam asks to uninstall", (await Ok("bottle", "delete", "m", "--yes", "--with-game")).Out);
+        Assert.Contains("open steam://uninstall/123", Ran);
+        Assert.Empty((await Ok("bottle", "list", "--json")).Json.AsArray());
+
+        await Bottle();
+        await Fails("--with-game is for Mac games", "bottle", "delete", "g", "--yes", "--with-game");
+        Assert.Single((await Ok("bottle", "list", "--json")).Json.AsArray());
     }
 
     [Fact]

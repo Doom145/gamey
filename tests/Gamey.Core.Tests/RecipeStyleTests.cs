@@ -15,10 +15,10 @@ public class RecipeStyleTests
     /// <summary>The order of top-level keys. Engines and tests are left out: their order follows the build and the test.</summary>
     public static readonly IReadOnlyDictionary<string, string[]> KeyOrder = new Dictionary<string, string[]>
     {
-        ["recipe"] = ["name", "description", "author", "kind", "protocol", "icon", "icon_sha256", "engine", "game_program", "game_engine", "graphics_api", "wine", "uses", "shader_warmup", "environment", "registry", "dll_overrides", "setup", "launch"],
+        ["recipe"] = ["name", "description", "author", "kind", "protocol", "wip", "icon", "icon_sha256", "platform", "store", "engine", "game_program", "game_engine", "graphics_api", "wine", "uses", "shader_warmup", "environment", "registry", "dll_overrides", "setup", "launch"],
         ["feature"] = ["name", "description", "author", "kind", "protocol", "version", "scope", "icon", "icon_sha256", "extends", "uses", "needs_engine", "swaps_engine", "conflicts", "patches", "native", "wine_dlls", "wine", "environment", "registry", "dll_overrides", "setup", "launch", "tests", "options", "debug"],
         ["patch"] = ["name", "description", "author", "kind", "protocol", "version", "scope", "target", "base", "license", "source", "after", "provides"],
-        ["game"] = ["name", "description", "author", "kind", "protocol", "icon", "icon_sha256", "installs"],
+        ["game"] = ["name", "description", "author", "kind", "protocol", "wip", "free", "icon", "icon_sha256", "installs"],
         ["lock"] = ["name", "description", "author", "kind", "protocol", "recipe", "tested", "note", "engine", "runtimes", "features", "patches"],
     };
 
@@ -62,7 +62,7 @@ public class RecipeStyleTests
         var lines = Lines(rel);
         var kindAt = Array.FindIndex(lines, l => l.StartsWith("kind:"));
         Assert.True(kindAt >= 0 && lines.Length > kindAt + 1 && Regex.IsMatch(lines[kindAt + 1], @"^protocol: [1-9][0-9]*\s*$"),
-            $"{rel}: add  protocol: {Gamey.Core.Recipes.KeyHints.CurrentProtocol}  on the line after kind");
+            $"{rel}: add  protocol: {Gamey.Core.Recipes.KeyHints.UsualProtocol}  on the line after kind");
     }
 
     /// <summary>Shared building blocks say which version they are (locks compare it) and what they are for (scope).</summary>

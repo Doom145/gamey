@@ -6,6 +6,7 @@ description: Gryphline's 3D real-time RPG with factory building. Choose where yo
 author: Gamey
 kind: game
 protocol: 1
+free: true
 
 installs:
   - name: GRYPHLINK

@@ -29,8 +29,13 @@ public sealed class Pictures(SettingsStore settings)
     }
 
     /// <summary>The icon inside the game's own program, wherever it is installed.</summary>
-    public byte[]? OwnIcon(GameItem game, string home)
+    public async Task<byte[]?> OwnIconAsync(GameItem game, string home)
     {
+        foreach (var s in game.Setups.Where(s => s is { Stage: Stage.Ready, MacAppId: not null }))
+        {
+            var apps = Core.Native.NativeApps.Shared;
+            if (await apps.FindAsync(s.MacAppId!).ConfigureAwait(false) is { } app && await GameArt.MacIconAsync(Path.Combine(Dir, "from-games"), game.Id, apps, app).ConfigureAwait(false) is { } icon) return icon;
+        }
         foreach (var s in game.Setups.Where(s => s is { Stage: Stage.Ready, Bottle.Config.Settings.GameProgram: not null }))
         {
             var folder = s.SteamApp is { InstallDir: { Length: > 0 } dir } ? Path.Combine(Core.Bottles.SharedSteam.Dir(home), "steamapps", "common", dir) : Path.Combine(s.Bottle!.Layout.Prefix, "drive_c");
@@ -44,7 +49,8 @@ public sealed class Pictures(SettingsStore settings)
 
     /// <summary>The cover to show: the user's, else Steam's.</summary>
     public string? CoverOf(GameItem game, string home) =>
-        Find(game.Id, "cover") ?? game.Setups.Select(s => s.SteamAppId).OfType<string>().Select(id => GameArt.Cover(home, id)).FirstOrDefault(f => f is not null);
+        Find(game.Id, "cover") ?? game.Setups.Select(s => s.SteamAppId).OfType<string>().Select(id => GameArt.Cover(home, id)).FirstOrDefault(f => f is not null)
+        ?? game.Setups.Where(s => s is { FromMacSteam: true, StoreAppId: not null }).Select(s => GameArt.CoverIn(Core.Native.NativeApps.Shared.Steam.Dir, s.StoreAppId!)).FirstOrDefault(f => f is not null);
 
     public static Bitmap? TryLoad(string file)
     {

@@ -4,15 +4,19 @@
 import * as fs from "fs";
 import * as path from "path";
 import * as vscode from "vscode";
-import { quick, runJson, task, workspaceRecipes } from "./cli";
+import { quick, run, runJson, task, workspaceRecipes } from "./cli";
 
 // ------------------------------------------------------------------ data (the shapes of gamey … --json)
 
+type Platform = "windows" | "macos";
+/** Where a game comes from (gamey's Stores table). */
+interface StoreUse { name: string; app_id?: string | null }
 interface FeatureUse { name: string; options: string[] }
 interface BottleInfo {
   slug: string; name: string; recipe: string; game?: string; status: string; running: boolean; folder: string;
   game_program?: string; features: FeatureUse[]; extra_features: FeatureUse[]; debug_tags: string[];
   engine?: string; engine_built?: boolean;
+  platform?: Platform; store?: StoreUse; /** Mac games: whether the app is on this Mac. */ app_installed?: boolean;
 }
 /** Where a setup stands against its lock (gamey recipe status): play-tested as it is now, or what changed since. */
 interface Playtest {
@@ -20,12 +24,15 @@ interface Playtest {
   tested?: string; note?: string; wip?: boolean; changes: string[]; problems: string[];
 }
 interface GameInfo {
-  id: string; title: string; description?: string; state: string; installed: boolean; file: string; wip?: string;
-  installs: { name: string; recipe: string; description?: string; bottle?: string; shared_steam?: boolean; steam_app?: string; in_shared_steam?: boolean; steam_name?: string; playtest?: Playtest }[];
+  id: string; title: string; description?: string; state: string; installed: boolean; file: string; wip?: string; free?: boolean;
+  installs: { name: string; recipe: string; description?: string; bottle?: string; shared_steam?: boolean; steam_app?: string; in_shared_steam?: boolean; steam_name?: string; playtest?: Playtest;
+    platform?: Platform; store?: StoreUse; app_installed?: boolean; wip?: string }[];
   bottles: string[];
 }
 interface SteamAppInfo { appid: string; name: string; installed: boolean; size: number; games: string[]; setups: string[] }
-interface SteamInfo { folder: string; installed: boolean; running_in?: string; opens_in?: string; management?: { bottle: string; exists: boolean }; apps: SteamAppInfo[] }
+interface SteamInfo { folder: string; installed: boolean; running_in?: string; opens_in?: string; management?: { bottle: string; exists: boolean }; apps: SteamAppInfo[];
+  /** The person's own Steam for Mac, which has nothing to do with the shared one. */
+  mac?: { installed: boolean; signed_in: boolean; open: boolean; apps: SteamAppInfo[] } }
 interface ProgramInfo { number: number; name: string; path: string; arguments: string; source: string; pinned: boolean }
 interface DebugTagInfo { feature: string; tag: string; name: string; kind: string; description: string; on: boolean; feature_used: boolean }
 /** The bottle Steam runs in: the one holding the lock, or the Steam bottle when it is running (the lock can be gone while Steam still runs). */
@@ -60,12 +67,16 @@ class Model {
           what === "all" || !this.home || this.home.problems.length > 0 ? runJson<HomeInfo>(["home", "show"]).catch(() => undefined) : Promise.resolve(this.home),
           what === "all" || !this.steam ? runJson<SteamInfo>(["steam"]).catch(() => undefined) : Promise.resolve(this.steam),
         ]);
+        const apps = () => this.bottles.map((b) => `${b.slug}:${b.app_installed}`).join();
+        const appsBefore = apps();
         const before = JSON.stringify([this.bottles, this.games, this.gamesError, this.bottlesError, this.home?.problems]);
         this.steam = steam;
         this.home = home;
         if ("error" in bottles) { this.bottles = []; this.bottlesError = bottles.error; } else { this.bottles = bottles; this.bottlesError = undefined; }
         if ("error" in games) { this.games = []; this.gamesError = games.error; } else { this.games = games; this.gamesError = undefined; }
         if (what === "all" || before !== JSON.stringify([this.bottles, this.games, this.gamesError, this.bottlesError, this.home?.problems])) this.emitter.fire();
+        // a Mac game arrived from its store or went: the games and Steam for Mac say something else now
+        if (what === "bottles" && appsBefore !== apps()) setTimeout(() => void this.refresh(), 0);
       } finally {
         this.busy = undefined;
       }
@@ -106,7 +117,14 @@ const statusLook: Record<string, { icon: string; color?: string; text: string }>
   failed: { icon: "error", color: "charts.red", text: "setup failed" },
 };
 
+const isMac = (x: { platform?: Platform }) => x.platform === "macos";
+/** A Mac game that Gamey has set up but that isn't on the Mac yet. */
+const waitsForStore = (b: BottleInfo) => isMac(b) && b.app_installed === false && !b.running;
+const storeTitles: Record<string, string> = { "app-store": "the App Store", steam: "Steam for Mac" };
+const storeOf = (b: BottleInfo) => storeTitles[b.store?.name ?? ""] ?? "its store";
+
 function look(b: BottleInfo) {
+  if (waitsForStore(b)) return { icon: "cloud-download", color: "charts.yellow", text: `get it from ${storeOf(b)}` };
   return statusLook[b.running ? "running" : b.status] ?? { icon: "circle-outline", text: b.status };
 }
 
@@ -139,7 +157,7 @@ function playtestWords(setup: string, p?: Playtest): { short: string; long: stri
     case "bumped_untested":
       return { short: "⚠ bumped, not played yet", long: `**Bumped to newer versions, not played yet.**${note}` };
     case "not_locked":
-      return { short: p.wip ? "not locked (wip)" : "not locked", long: `**Not locked yet:** no play-test recorded. After playing it: \`gamey recipe lock ${setup}\`.` };
+      return { short: p.wip ? "" : "not locked", long: `**Not locked yet:** no play-test recorded. After playing it: \`gamey recipe lock ${setup}\`.` };
     default:
       return { short: "✗ broken", long: `**Broken:**\n\n${list(p.problems)}` };
   }
@@ -173,10 +191,15 @@ class GamesProvider implements vscode.TreeDataProvider<Node> {
         const g = node.game;
         const running = this.model.bottles.some((b) => g.bottles.includes(b.slug) && b.running);
         const item = new vscode.TreeItem(g.title, vscode.TreeItemCollapsibleState.Collapsed);
-        item.description = running ? "running" : g.state + (g.wip ? "  ⚠ WIP" : "");
-        item.tooltip = new vscode.MarkdownString(`**${g.title}**\n\n${g.description ?? ""}${g.wip ? `\n\n⚠ ${g.wip}` : ""}`);
-        item.iconPath = running ? icon("circle-filled", "charts.green") : g.installed ? icon("device-desktop", "charts.green") : icon("cloud-download");
-        item.contextValue = g.installed ? (running ? "game-running" : "game-installed") : "game";
+        const mine = this.model.bottles.filter((b) => g.bottles.includes(b.slug));
+        const waiting = mine.length > 0 && mine.every(waitsForStore);
+        const native = g.installs.some(isMac);
+        const state = running ? "running" : waiting ? look(mine[0]).text : g.state;
+        item.description = [state, native ? "Native" : "", g.free ? "Free" : "", g.wip ? "⚠ WIP" : ""].filter((x) => x).join(" · ");
+        const facts = [native ? "**Native**: there is a Mac version, which runs without Wine." : "", g.free ? "**Free** to play." : "", g.wip ? `⚠ ${g.wip}` : ""].filter((x) => x);
+        item.tooltip = new vscode.MarkdownString([`**${g.title}**`, g.description ?? "", ...facts].join("\n\n"));
+        item.iconPath = running ? icon("circle-filled", "charts.green") : waiting ? icon("cloud-download", "charts.yellow") : g.installed ? icon("device-desktop", "charts.green") : icon("cloud-download");
+        item.contextValue = g.installed ? (running ? "game-running" : waiting ? "game-waiting" : "game-installed") : "game";
         return item;
       }
       case "install": {
@@ -187,7 +210,7 @@ class GamesProvider implements vscode.TreeDataProvider<Node> {
           const l = look(node.bottle);
           item.description = [node.bottle.slug, l.text, steam].filter((x) => x).join(" · ");
           item.iconPath = icon(l.icon, l.color);
-          item.contextValue = node.bottle.running ? "install-running" : "install-installed";
+          item.contextValue = node.bottle.running ? "install-running" : waitsForStore(node.bottle) ? "install-waiting" : "install-installed";
         } else if (i.in_shared_steam) {
           item.description = "in shared Steam ✓ · needs a bottle (no download)";
           item.iconPath = icon("library", "charts.blue");
@@ -198,8 +221,10 @@ class GamesProvider implements vscode.TreeDataProvider<Node> {
           item.contextValue = "install";
         }
         const pt = playtestWords(i.recipe, i.playtest);
-        if (pt) item.description = [item.description, pt.short].filter((x) => x).join(" · ");
+        item.description = [isMac(i) ? "Native" : "", item.description, pt?.short, i.wip ? "⚠ WIP" : ""].filter((x) => x).join(" · ");
         const lines = [i.description ?? `Setup: ${i.recipe}`];
+        lines.push(isMac(i) ? `A Mac game from ${storeTitles[i.store?.name ?? ""] ?? "its own store"}. It runs without Wine.` : "A Windows game, in Wine.");
+        if (i.wip) lines.push(`⚠ ${i.wip}`);
         if (pt) lines.push(pt.long);
         if (i.shared_steam)
           lines.push(i.in_shared_steam
@@ -236,7 +261,8 @@ class BottlesProvider implements vscode.TreeDataProvider<Node> {
     }
     switch (node.kind) {
       case "bottle":
-        return (["programs", "features", "debug"] as const).map((group) => ({ kind: "group", bottle: node.bottle, group }));
+        // a Mac game is one app: there are no programs to choose from
+        return (isMac(node.bottle) ? ["features", "debug"] as const : ["programs", "features", "debug"] as const).map((group) => ({ kind: "group", bottle: node.bottle, group }));
       case "group":
         if (node.group === "features")
           return [
@@ -254,7 +280,9 @@ class BottlesProvider implements vscode.TreeDataProvider<Node> {
           }
         }
         try {
-          const tags = await runJson<DebugTagInfo[]>(["debug", "list", node.bottle.slug]);
+          const all = await runJson<DebugTagInfo[]>(["debug", "list", node.bottle.slug]);
+          const tags = isMac(node.bottle) ? all.filter((t) => t.feature_used) : all;   // the others are for Wine
+          if (tags.length === 0) return [{ kind: "message", label: "No debug tags for this game" }];
           const byFeature = new Map<string, DebugTagInfo[]>();
           for (const t of tags) byFeature.set(t.feature, [...(byFeature.get(t.feature) ?? []), t]);
           return [...byFeature].map(([feature, list]) => ({ kind: "debugFeature", bottle: node.bottle, feature, tags: list }));
@@ -279,11 +307,12 @@ class BottlesProvider implements vscode.TreeDataProvider<Node> {
         item.iconPath = icon(l.icon, l.color);
         const lines = [`**${b.name}**  ·  ${l.text}`, `Setup: \`${b.recipe}\``];
         if (b.game) lines.push(`Game: ${b.game}`);
+        if (isMac(b)) lines.push(`A Mac game from ${storeOf(b)}, without Wine${b.app_installed === false ? " (**not installed yet**)" : ""}`);
         if (b.engine) lines.push(`Engine: ${b.engine} ${b.engine_built ? "(built)" : "(**not built**)"}`);
         if (b.debug_tags.length) lines.push(`Debug tags on: ${b.debug_tags.join(", ")}`);
         lines.push(`Folder: ${b.folder}`);
         item.tooltip = new vscode.MarkdownString(lines.join("\n\n"));
-        item.contextValue = `bottle-${b.running ? "running" : b.status}`;
+        item.contextValue = `bottle-${isMac(b) ? "mac-" : ""}${b.running ? "running" : waitsForStore(b) ? "waiting" : b.status}`;
         return item;
       }
       case "group": {
@@ -353,16 +382,25 @@ class ToolsProvider implements vscode.TreeDataProvider<Node> {
 
   getChildren(node?: Node): Node[] {
     if (node?.kind === "tool" && node.id === "steam") return (this.model.steam?.apps ?? []).map((app) => ({ kind: "steamApp", app }));
+    if (node?.kind === "tool" && node.id === "steam-mac") return (this.model.steam?.mac?.apps ?? []).map((app) => ({ kind: "steamApp", app }));
     if (node) return [];
     const m = this.model;
     const items: Node[] = [];
     if (m.steam)
       items.push({
-        kind: "tool", id: "steam", label: "Shared Steam",
+        kind: "tool", id: "steam", label: "Steam for Windows games",
         description: !m.steam.installed ? "not installed yet"
           : (steamRunningIn(m) ? `running in ${steamRunningIn(m)} · ` : "") + `${m.steam.apps.filter((a) => a.installed).length} downloaded`,
         icon: steamRunningIn(m) ? "circle-filled" : "library", context: "tool-steam",
-        tooltip: `One Steam for every Steam game: ${m.steam.folder}. Each Steam bottle links it in, so you log in and download each game once.`,
+        tooltip: `One Steam for every Windows game from Steam: ${m.steam.folder}. Each Steam bottle links it in, so you log in and download each game once.`,
+      });
+    const mac = m.steam?.mac;
+    if (mac)
+      items.push({
+        kind: "tool", id: "steam-mac", label: "Steam for Mac",
+        description: !mac.installed ? "not installed" : `${mac.signed_in ? "" : "not signed in · "}${mac.apps.length} downloaded`,
+        icon: "library", context: "tool-steam-mac",
+        tooltip: "Your own Steam on this Mac, for games that run without Wine. It has its own library, apart from the Steam for Windows games.",
       });
     if (m.home)
       items.push({
@@ -402,13 +440,13 @@ class ToolsProvider implements vscode.TreeDataProvider<Node> {
     if (node.kind === "steamApp") {
       const a = node.app;
       const item = new vscode.TreeItem(a.name);
-      item.description = `${(a.size / 1e9).toFixed(1)} GB${a.games.length ? " · " + a.games.join(", ") : ""}${a.installed ? "" : " · downloading / needs update"}`;
+      item.description = `${a.size < 1e9 ? Math.round(a.size / 1e6) + " MB" : (a.size / 1e9).toFixed(1) + " GB"}${a.games.length ? " · " + a.games.join(", ") : ""}${a.installed ? "" : " · downloading / needs update"}`;
       item.tooltip = `Steam app ${a.appid}${a.setups.length ? "\nStarted by: " + a.setups.join(", ") : ""}`;
       item.iconPath = icon(a.installed ? "pass" : "sync", a.installed ? "charts.green" : "charts.yellow");
       return item;
     }
     if (node.kind !== "tool") return new vscode.TreeItem("?");
-    const item = new vscode.TreeItem(node.label, node.id === "steam" ? vscode.TreeItemCollapsibleState.Expanded : vscode.TreeItemCollapsibleState.None);
+    const item = new vscode.TreeItem(node.label, node.id === "steam" || node.id === "steam-mac" ? vscode.TreeItemCollapsibleState.Expanded : vscode.TreeItemCollapsibleState.None);
     item.description = node.description;
     item.tooltip = node.tooltip;
     item.iconPath = icon(node.icon);
@@ -464,16 +502,26 @@ export function registerSidebar(context: vscode.ExtensionContext) {
       `${running} is running. ${what} uses all cores and can make the game stutter. Go on anyway?`, { modal: true }, "Go on");
     return pick === "Go on";
   };
-  const pickBottle = async (n?: Node) => {
+  const pickBottle = async (n?: Node, which: (b: BottleInfo) => boolean = () => true) => {
     const b = bottleOf(n);
     if (b) return b;
-    const pick = await vscode.window.showQuickPick(model.bottles.map((x) => ({ label: x.slug, description: `${look(x).text} · ${x.recipe}`, bottle: x })), { placeHolder: "Which bottle?" });
+    const pick = await vscode.window.showQuickPick(model.bottles.filter(which).map((x) => ({ label: x.slug, description: `${look(x).text} · ${x.recipe}`, bottle: x })), { placeHolder: "Which bottle?" });
     return pick?.bottle;
   };
 
   const reg = (id: string, fn: (...args: any[]) => unknown) => context.subscriptions.push(vscode.commands.registerCommand(id, fn));
 
   reg("gamey.refresh", refresh);
+
+  /** Opens a Mac game in the App Store or Steam for Mac, and says what to click there. */
+  const openStore = async (b: BottleInfo) => {
+    try { vscode.window.showInformationMessage((await run(["store", b.slug])).split("\n")[0]); }
+    catch (e) { vscode.window.showErrorMessage((e as Error).message); }
+  };
+  reg("gamey.game.store", async (n?: Node) => {
+    const b = n?.kind === "game" ? model.bottles.find((x) => n.game.bottles.includes(x.slug) && waitsForStore(x)) : await pickBottle(n, waitsForStore);
+    if (b) await openStore(b);
+  });
 
   // games
   reg("gamey.game.install", async (n?: Node) => {
@@ -483,15 +531,19 @@ export function registerSidebar(context: vscode.ExtensionContext) {
     else game = (await vscode.window.showQuickPick(model.games.map((g) => ({ label: g.title, description: g.state, g })), { placeHolder: "Which game?" }))?.g;
     if (!game) return;
     if (!via && game.installs.length > 1)
-      via = (await vscode.window.showQuickPick(game.installs.map((i) => ({ label: i.name, description: i.recipe })), { placeHolder: "Where do you own it?" }))?.label;
+      via = (await vscode.window.showQuickPick(game.installs.map((i) => ({ label: i.name, description: [isMac(i) ? "Native" : "Windows", i.wip ? "⚠ work in progress" : "", i.recipe].filter((x) => x).join(" · ") })), { placeHolder: "Where do you own it?" }))?.label;
     if (!via && game.installs.length > 1) return;
-    await long(`Install ${game.title}`, ["install", game.id, ...(via ? ["--via", via] : [])]);
+    if (await long(`Install ${game.title}`, ["install", game.id, ...(via ? ["--via", via] : [])]) !== 0) return;
+    // a Mac game comes from its store: Gamey only has to show it there
+    const recipe = (game.installs.find((i) => i.name === via) ?? game.installs[0])?.recipe;
+    const b = model.bottles.find((x) => x.recipe === recipe && waitsForStore(x));
+    if (b) await openStore(b);
   });
   reg("gamey.game.play", async (n?: Node) => {
     let slug: string | undefined;
     if (n?.kind === "install" && n.bottle) slug = n.bottle.slug;
     else if (n?.kind === "game") {
-      const mine = model.bottles.filter((b) => n.game.bottles.includes(b.slug));
+      const mine = model.bottles.filter((b) => n.game.bottles.includes(b.slug) && !waitsForStore(b));
       slug = mine.length === 1 ? mine[0].slug : (await vscode.window.showQuickPick(mine.map((b) => ({ label: b.slug, description: b.recipe }))))?.label;
     }
     if (slug) await long(`Start ${slug}`, ["start", slug], false);
@@ -524,15 +576,15 @@ export function registerSidebar(context: vscode.ExtensionContext) {
     const name = await vscode.window.showInputBox({ prompt: "Name of the new bottle", value: recipe });
     if (name) await long(`Create ${name}`, ["bottle", "create", name, "--recipe", recipe]);
   });
-  const bottleTask = (id: string, title: string, args: (slug: string) => string[], confirm?: string, heavy?: string) =>
+  const bottleTask = (id: string, title: string, args: (slug: string) => string[], confirm?: string, heavy?: string, forMac = false) =>
     reg(id, async (n?: Node) => {
-      const b = await pickBottle(n);
+      const b = await pickBottle(n, (x) => forMac || !isMac(x));
       if (!b) return;
       if (confirm && (await vscode.window.showWarningMessage(confirm.replace("{b}", b.slug), { modal: true }, "Yes")) !== "Yes") return;
       if (heavy && !(await okWhilePlaying(heavy))) return;
       await long(`${title} ${b.slug}`, args(b.slug));
     });
-  bottleTask("gamey.bottle.refreshRecipe", "Refresh", (s) => ["bottle", "refresh", s]);
+  bottleTask("gamey.bottle.refreshRecipe", "Refresh", (s) => ["bottle", "refresh", s], undefined, undefined, true);
   bottleTask("gamey.bottle.init", "Set up Wine for", (s) => ["bottle", "init", s]);
   bottleTask("gamey.bottle.setup", "Run setup steps of", (s) => ["bottle", "setup", s]);
   bottleTask("gamey.bottle.verify", "Verify", (s) => ["bottle", "verify", s]);
@@ -540,10 +592,19 @@ export function registerSidebar(context: vscode.ExtensionContext) {
     "Recreate {b}? This wipes its Wine prefix, including installed games. Its own features and debug tags are kept.");
   bottleTask("gamey.engine.build", "Build engine for", (s) => ["engine", "build", "--bottle", s], undefined, "Building the engine");
   bottleTask("gamey.bottle.warmup", "Shader warm-up", (s) => ["warmup", "ensure", s], undefined, "The shader warm-up");
-  bottleTask("gamey.bottle.inspect", "Inspect", (s) => ["bottle", "show", s]);
+  bottleTask("gamey.bottle.inspect", "Inspect", (s) => ["bottle", "show", s], undefined, undefined, true);
   reg("gamey.bottle.delete", async (n?: Node) => {
     const b = await pickBottle(n);
     if (!b) return;
+    if (isMac(b)) {
+      const both = "Delete the game too", only = "Only Gamey's settings";
+      const how = b.store?.name === "steam" ? "Steam asks you to confirm." : "It goes to the Trash.";
+      const pick = await vscode.window.showWarningMessage(`Delete ${b.name}?`,
+        { modal: true, detail: b.app_installed ? `Gamey can delete the game itself too. ${how}` : "The game isn't installed. This removes Gamey's settings for it." },
+        ...(b.app_installed ? [both, only] : [only]));
+      if (pick && await quick(`Delete ${b.slug}`, ["bottle", "delete", b.slug, "--yes", ...(pick === both ? ["--with-game"] : [])])) await refresh();
+      return;
+    }
     const pick = await vscode.window.showWarningMessage(`Delete the bottle ${b.slug}? Its folder, the Wine prefix and everything installed in it are removed.`, { modal: true }, "Delete");
     if (pick === "Delete" && await quick(`Delete ${b.slug}`, ["bottle", "delete", b.slug, "--yes"])) await refresh();
   });
@@ -571,9 +632,12 @@ export function registerSidebar(context: vscode.ExtensionContext) {
     if (!b || !root) return;
     const have = new Set(b.features.map((f) => f.name));
     const all = fs.readdirSync(path.join(root, "features")).filter((f) => f.endsWith(".yml")).map((f) => f.slice(0, -4)).filter((f) => !have.has(f));
-    const items = all.map((f) => {
+    const items = all.flatMap((f) => {
       const text = fs.readFileSync(path.join(root, "features", f + ".yml"), "utf8");
-      return { label: f, detail: /^description:\s*(.*)$/m.exec(text)?.[1]?.replace(/^"|"$/g, "") };
+      // a feature that names no platform is for Windows games
+      const platforms = /^ +platform:\s*(.*)$/m.exec(text)?.[1] ?? "windows";
+      if (!platforms.includes(isMac(b) ? "macos" : "windows")) return [];
+      return [{ label: f, detail: /^description:\s*(.*)$/m.exec(text)?.[1]?.replace(/^"|"$/g, "") }];
     });
     const pick = await vscode.window.showQuickPick(items, { placeHolder: `Switch a feature on for ${b.slug} only`, matchOnDetail: true });
     if (pick && await quick(`Add ${pick.label}`, ["bottle", "feature", "add", b.slug, pick.label])) await refresh();
@@ -611,6 +675,7 @@ export function registerSidebar(context: vscode.ExtensionContext) {
   reg("gamey.steam.open", async () => {
     await long("Open Steam", ["steam", "open"]);
   });
+  reg("gamey.steam.openMac", () => long("Open Steam for Mac", ["steam", "open", "--mac"], false));
   reg("gamey.steam.stop", () => long("Close Steam", ["steam", "stop"]));
   reg("gamey.steam.openIn", async () => {
     const steamBottles = model.bottles.filter((b) => b.features.some((f) => f.name === "steam-client"));

@@ -36,6 +36,7 @@ public class ClickTests : AppTestBase
 
         window.Click("Install");
         await Until(() => shell.Queue.Jobs.Count == 0 && window.Shows("Step 2 of 3"));
+        await Until(() => shell.Notice.Length == 0);     // it floats over the page for a moment
         Look.Check(window, "prepared");
         Download("730", "Counter-Strike 2", 71_700_000_000);
         await shell.TickAsync();
@@ -258,7 +259,7 @@ public class ClickTests : AppTestBase
         await Service().CreateAsync("Mine", "cs2-steam", game: "cs2");
         await Service().CreateAsync("Two", "overwatch-battlenet", game: "overwatch");
         var (window, shell) = await OpenAsync();
-        foreach (var (place, page, says) in new[] { ("All games", Page.Games, "2 games"), ("Steam", Page.Steam, "One Steam for all your games"), ("Updates", Page.Updates, "Recipes"), ("Settings", Page.Settings, "Where games are kept") })
+        foreach (var (place, page, says) in new[] { ("All games", Page.Games, "2 games"), ("Steam", Page.Steam, "One Steam for all your Windows games"), ("Updates", Page.Updates, "Recipes"), ("Settings", Page.Settings, "Where games are kept") })
         {
             window.Click(place);
             Assert.Equal(page, shell.Page);

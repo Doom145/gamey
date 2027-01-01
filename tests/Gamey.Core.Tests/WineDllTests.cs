@@ -129,7 +129,7 @@ public class WineDllTests : IDisposable
         var recipes = Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "../../../../../recipes"));
         var def = Gamey.Core.Engines.PatchDefinition.Load(Path.Combine(recipes, "patches", "wine-d3dkmt-queryregistry.yml"));
 
-        Assert.Empty(def.Validate().Where(p => p.IsError));
+        Assert.DoesNotContain(def.Validate(), p => p.IsError);
         Assert.StartsWith("--- a/dlls/win32u/d3dkmt.c", def.Source!.Diff);
         Assert.Contains("\n \n", def.Source.Diff);   // blank context lines keep their single space
         var file = await new Gamey.Core.Engines.PatchTools(_root).FetchPatchAsync(def);

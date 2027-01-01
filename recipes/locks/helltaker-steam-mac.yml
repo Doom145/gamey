@@ -1,0 +1,18 @@
+# ─────────────────────────────────────────────────────────────
+#  Tested: helltaker-steam-mac
+#  Written by Gamey, not by hand. After testing again:  gamey recipe lock helltaker-steam-mac --note "…"
+# ─────────────────────────────────────────────────────────────
+name: "Tested: helltaker-steam-mac"
+description: The engine, runtimes, features and patches helltaker-steam-mac was last tested with.
+author: Gamey
+kind: lock
+protocol: 1
+recipe: helltaker-steam-mac
+tested: "2026-12-31"
+note: "Played on an M3 Max with Steam for Mac: worked really well."
+engine: ""
+
+features:
+  - feature: metal-native
+    version: 1.0
+    hash: 44136fa355b3

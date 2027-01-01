@@ -9,6 +9,10 @@ kind: recipe
 protocol: 1
 wip: "The tutorial runs, but DLSS through MetalFX and full matches are not play-tested yet."
 
+store:
+  name: steam
+  app_id: "1282270"
+
 uses:
   - feature: steam-client
   - feature: retina

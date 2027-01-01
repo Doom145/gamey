@@ -1,8 +1,8 @@
 {
   "name": "gamey-recipes",
   "displayName": "Gamey",
-  "description": "Gamey in VS Code: a side bar with your games and bottles (start, stop, install, debug tags), and help writing recipes (completion, linked features, Gamey's own checks, compiled code blocks).",
-  "version": "0.5.4",
+  "description": "Gamey in VS Code: a side bar with your Windows and Mac games (start, stop, install, debug tags), and help writing recipes (completion, linked features, Gamey's own checks, compiled code blocks).",
+  "version": "0.6.0",
   "publisher": "gamey",
   "license": "MIT",
   "private": true,
@@ -25,7 +25,9 @@
     "taskDefinitions": [
       {
         "type": "gamey",
-        "required": ["command"],
+        "required": [
+          "command"
+        ],
         "properties": {
           "command": {
             "type": "string",
@@ -265,13 +267,13 @@
       },
       {
         "command": "gamey.steam.open",
-        "title": "Open Steam",
+        "title": "Open Steam for Windows games",
         "category": "Gamey",
         "icon": "$(library)"
       },
       {
         "command": "gamey.steam.stop",
-        "title": "Close Steam",
+        "title": "Close Steam for Windows games",
         "category": "Gamey",
         "icon": "$(debug-stop)"
       },
@@ -279,6 +281,18 @@
         "command": "gamey.steam.openIn",
         "title": "Open Steam in a game's bottle…",
         "category": "Gamey"
+      },
+      {
+        "command": "gamey.steam.openMac",
+        "title": "Open Steam for Mac",
+        "category": "Gamey",
+        "icon": "$(library)"
+      },
+      {
+        "command": "gamey.game.store",
+        "title": "Get the Mac game from its store",
+        "category": "Gamey",
+        "icon": "$(cloud-download)"
       }
     ],
     "menus": {
@@ -341,12 +355,12 @@
         },
         {
           "command": "gamey.bottle.start",
-          "when": "view == gamey.bottles && viewItem =~ /^bottle-(ready|created)$/",
+          "when": "view == gamey.bottles && viewItem =~ /^bottle-(mac-)?(ready|created)$/",
           "group": "inline@1"
         },
         {
           "command": "gamey.bottle.stop",
-          "when": "view == gamey.bottles && viewItem == bottle-running",
+          "when": "view == gamey.bottles && viewItem =~ /^bottle-(mac-)?running$/",
           "group": "inline@1"
         },
         {
@@ -371,7 +385,7 @@
         },
         {
           "command": "gamey.bottle.warmup",
-          "when": "view == gamey.bottles && viewItem =~ /^bottle-/",
+          "when": "view == gamey.bottles && viewItem =~ /^bottle-(?!mac-)/",
           "group": "1_run@3"
         },
         {
@@ -381,22 +395,22 @@
         },
         {
           "command": "gamey.bottle.init",
-          "when": "view == gamey.bottles && viewItem =~ /^bottle-/",
+          "when": "view == gamey.bottles && viewItem =~ /^bottle-(?!mac-)/",
           "group": "2_setup@2"
         },
         {
           "command": "gamey.bottle.setup",
-          "when": "view == gamey.bottles && viewItem =~ /^bottle-/",
+          "when": "view == gamey.bottles && viewItem =~ /^bottle-(?!mac-)/",
           "group": "2_setup@3"
         },
         {
           "command": "gamey.engine.build",
-          "when": "view == gamey.bottles && viewItem =~ /^bottle-/",
+          "when": "view == gamey.bottles && viewItem =~ /^bottle-(?!mac-)/",
           "group": "2_setup@4"
         },
         {
           "command": "gamey.bottle.verify",
-          "when": "view == gamey.bottles && viewItem =~ /^bottle-/",
+          "when": "view == gamey.bottles && viewItem =~ /^bottle-(?!mac-)/",
           "group": "2_setup@5"
         },
         {
@@ -426,7 +440,7 @@
         },
         {
           "command": "gamey.bottle.recreate",
-          "when": "view == gamey.bottles && viewItem =~ /^bottle-/",
+          "when": "view == gamey.bottles && viewItem =~ /^bottle-(?!mac-)/",
           "group": "9_danger@1"
         },
         {
@@ -488,6 +502,21 @@
           "command": "gamey.steam.openIn",
           "when": "view == gamey.tools && viewItem == tool-steam",
           "group": "1@2"
+        },
+        {
+          "command": "gamey.game.store",
+          "when": "view == gamey.games && viewItem =~ /^(game|install)-waiting$/",
+          "group": "inline@1"
+        },
+        {
+          "command": "gamey.game.store",
+          "when": "view == gamey.bottles && viewItem == bottle-mac-waiting",
+          "group": "inline@1"
+        },
+        {
+          "command": "gamey.steam.openMac",
+          "when": "view == gamey.tools && viewItem == tool-steam-mac",
+          "group": "inline"
         }
       ],
       "commandPalette": [

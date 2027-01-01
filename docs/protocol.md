@@ -5,16 +5,16 @@ For a friendly walk-through with examples read [recipe-schema.md](recipe-schema.
 [recipe-style.md](recipe-style.md). The allowed keys in this document are the ones in `KeyHints.Allowed`
 (`src/Gamey.Core/Recipes/KeyHints.cs`); if the two disagree, the code is right and this file has a bug.
 
-**Current protocol: 1.**
+**Current protocol: 2.** Files are written in the oldest protocol that can say what they need: 1, or 2 for Mac games (`platform: macos`).
 
 ## 1. Versioning
 
-- Every file says `protocol: <whole number>` on the line after `kind:`. Gamey writes it into new files and locks.
+- Every file says `protocol: <whole number>` on the line after `kind:`. Gamey writes 1 into new files and locks (`KeyHints.UsualProtocol`), so older Gameys can read them.
 - A file **without** `protocol:` is read as protocol 1, so old and hand-written files keep loading.
 - A file with a protocol **higher** than the Gamey knows is an error: *"written for recipe protocol N; this Gamey understands up to M"*. Gamey never guesses at a format it doesn't know.
 - A value that is not a whole number from 1 up is an error.
 - The number is about the **format**, not about what a feature does. (`version:` on a feature or patch is the behaviour revision, see §5.)
-- **When it changes:** adding an optional key, a new kind of value or a new placeholder does **not** bump it. Removing or renaming a key, changing what a key means, or making an optional key required **does**. A bump comes with a migration note below, and old names get a friendly "renamed to X" message for at least one protocol.
+- **When it changes:** adding an optional key, a new kind of value or a new placeholder does **not** bump it. Removing or renaming a key, changing what a key means, or making an optional key required **does**. A bump comes with a migration note below, and old names get a friendly "renamed to X" message for at least one protocol. An optional key also needs a higher protocol when an older Gamey would do the wrong thing by skipping it; then only the files that use it say the higher number.
 - Locks, bottles and test reports are not versioned by this number except `kind: lock` files (they carry `protocol:` like every recipe file). `bottle.yml` and `settings.yml` are Gamey's own state, not recipes.
 
 ### Changelog
@@ -22,6 +22,7 @@ For a friendly walk-through with examples read [recipe-schema.md](recipe-schema.
 | Protocol | Date | What it is |
 |---|---|---|
 | 1 | 2026-12-08 | The format as it stood: kinds `recipe, feature, patch, engine, runtime, test, game, lock`; `uses` with `recipe:` / `feature:` / `runtime:`; `scope` + `version` + locks; `registry` with `{ dword: n }`; self-contained scripts and sources; `wip`; `icon`. Plain-English keys only (see §8 for the old names). |
+| 2 | 2026-12-31 | Mac games: `platform: macos`, `launch.app`, scope key `platform`. Only files that use them say `protocol: 2`; an older Gamey then asks for an update instead of looking for Wine. Nothing to migrate: protocol 1 files mean what they meant. The optional `store:` came at the same time and is fine in protocol 1. |
 
 ## 2. Every file
 
@@ -49,6 +50,8 @@ Child beats what it `uses`; maps merge per key; scalars are replaced. `setup`, `
 
 | Key | Type / allowed values | Meaning |
 |---|---|---|
+| `platform` | `windows` (default) `macos` | What the game runs on: Windows in Wine, or macOS itself. `macos` needs `protocol: 2` (§3a). |
+| `store` | `{ name, app_id }` (§3a) | Where the game comes from. |
 | `engine` | file name in `recipes/engines/` | The Wine Gamey builds and runs with. |
 | `game_program` | bare `*.exe` name (no slashes) | The game's program; features use `{game_program}`. |
 | `game_engine` | text or list (`unity`, `unreal`, `source2`, …) | What the game is made with. Only compared against feature scopes. |
@@ -60,8 +63,27 @@ Child beats what it `uses`; maps merge per key; scalars are replaced. `setup`, `
 | `dll_overrides` | map name → `native` `builtin` `native then builtin` `builtin then native` `disabled` | |
 | `registry` | map key path → map value → text or `{ dword: n }` | Written when the bottle is made. A bare number is an error. |
 | `setup` | list of steps (§9) | Done when the bottle is created. |
-| `launch` | `program`, `arguments` | What Play starts. |
+| `launch` | `program` (Windows) or `app` (macOS), `arguments` | What Play starts. |
 | `scripts` | `after_setup`, `before_launch`, `after_exit` | **Reserved: any use is an error** until script execution exists. |
+
+## 3a. Platform and store
+
+`platform` says what the game runs on, `store` where it comes from. Together they are exact:
+
+| `platform` | `store.name` | Meaning | `app_id` | This Gamey installs it |
+|---|---|---|---|---|
+| `windows` | `steam` | the shared Windows Steam in Wine | the Steam number, required | yes |
+| `macos` | `steam` | Steam for Mac | the Steam number, required | yes: Steam asks, the person clicks Install |
+| `macos` | `app-store` | the Mac App Store | the number in the store address, required | yes: opens the page, the person clicks Get |
+| `windows` | `battlenet`, `hoyoplay`, `gryphlink` | that launcher in Wine | none | yes |
+| `macos` | `battlenet` | Battle.net for Mac | none | not yet |
+| `windows` / `macos` | `website` | the maker's own download | none | Windows only |
+
+- The stores are the rows of `Stores.All` (`src/Gamey.Core/Recipes/Stores.cs`). A new launcher starts with a row there; checks and editor follow. Names are the ones `scope: launcher:` uses.
+- `store` is optional. Without it, Steam is recognised by the `steam-client` feature and `-applaunch <id>`, as before.
+- `store` describes; it brings no feature. A Windows Steam recipe still uses `steam-client` and starts Steam with `-applaunch`. If the two numbers differ, that is a warning.
+- **`platform: macos`** needs `launch.app`: the app's bundle id (`com.example.game`). Games with `store: steam` leave it out: Gamey finds them by `app_id` in Steam's library, because many still have the placeholder id of their game engine. With it, `launch.app` picks one app when a game has several. Errors there, because they belong to Wine: `engine`, `game_program`, `wine`, `registry`, `dll_overrides`, `files`, `processes`, `shader_warmup`, `setup`, `launch.program`, runtimes and `DYLD_…` settings (Gamey loads nothing into a Mac app). `environment` and `launch.arguments` work.
+- A Mac game's bottle holds only settings and logs. The app belongs to its store: Gamey never changes it, and Stop asks it to quit. Removing the game leaves the app alone, unless the person ticks the box that moves it to the Trash (for Steam games: that has Steam uninstall it).
 
 ## 4. Kind `feature`
 
@@ -86,8 +108,8 @@ A feature may use every recipe body key (`uses`, `wine`, `environment`, `dll_ove
 
 ## 5. `scope`
 
-`scope: generic`, or a mapping with any of: `game` (list of program names), `game_engine`, `graphics_api` (one or list), `sync` (`msync` `esync` `none`), `launcher`, `anticheat`, `protection`.
-Compared with the recipe: `game` ↔ `game_program`, `game_engine`, `graphics_api`, `sync` ↔ `wine.sync`. The last three are descriptive only. A mismatch is a **warning**. A key the recipe doesn't state is never compared. Options may carry their own `scope`.
+`scope: generic`, or a mapping with any of: `platform` (`windows` `macos`), `game` (list of program names), `game_engine`, `graphics_api` (one or list), `sync` (`msync` `esync` `none`), `launcher`, `anticheat`, `protection`.
+Compared with the recipe: `game` ↔ `game_program`, `game_engine`, `graphics_api`, `sync` ↔ `wine.sync`. The last three are descriptive only. A mismatch is a **warning**, except for `platform`: a feature for the other platform is an **error**. A feature that names no platform is for Windows games, `scope: generic` too; one for Mac apps says `platform: macos` (or both) and `protocol: 2`. A key the recipe doesn't state is never compared. Options may carry their own `scope`.
 
 ## 6. Kind `patch`, `engine`, `runtime`
 
@@ -108,7 +130,7 @@ Compared with the recipe: `game` ↔ `game_program`, `game_engine`, `graphics_ap
 
 `program:`/`driver:` pointing at a file is an error: sources are text in the YAML.
 
-**game** (`recipes/games/`): `installs` list of `{ name, recipe, description? }` (first is the default; the recipe must exist and be `kind: recipe`), plus `icon`, `wip`. A game only points at setups.
+**game** (`recipes/games/`): `installs` list of `{ name, recipe, description? }` (first is the default; the recipe must exist and be `kind: recipe`), plus `icon`, `wip` and `free` (`true`: costs nothing to get and play in every install listed; in-game purchases don't count, a demo or trial isn't free; left out means it has to be bought or isn't known). A game only points at setups.
 
 **lock** (`recipes/locks/`, written by `gamey recipe lock` and `gamey recipe bump`, never by hand; it decides which feature versions the setup gets): `recipe`, `tested` (date), `note`, `engine` (`"<id> <hash8>"`), `runtimes`, `features`, `patches` (lists of `feature:` / `patch:` items with `version`, `hash` (12 hex digits of what it does) and `options`, like `uses`). `protocol`, `name`, `author`, `kind`, `icon*`, `version`, `scope`, `debug` and `options` do **not** change a feature's hash.
 
@@ -137,12 +159,12 @@ Setup steps `install:` and `run:` and top-level `scripts` are reserved and repor
 - A feature can `extends: <base> [range]` (e.g. `extends: d3dmetal-pso-fix ^1`): the base is applied first, then the file's own settings, options and patches on top.
 - `wine`: `version`, `sync` (`msync` `esync` `none`), `architecture` (`64-bit` `32-bit`), `windows_version` (`Windows 11` `10` `8.1` `8` `7` `XP`), `program`.
 - `setup` step: `download: { url, sha256 (64 hex), as (plain file name) }` · `install_from_file: <file>` (+ `arguments`).
-- `launch`: `program` (Windows path), `arguments`.
+- `launch`: `program` (Windows path) or, for `platform: macos`, `app` (bundle id); `arguments`.
 
 ## 10. Writing a protocol change
 
 1. Change `KeyHints` (and the typed parsers if any) and this file together.
-2. If it is breaking, raise `KeyHints.CurrentProtocol`, add a changelog row and the old-name hint in `KeyHints.Renamed`.
+2. If it is breaking, raise `KeyHints.CurrentProtocol` (and `UsualProtocol` when every new file needs it), add a changelog row and the old-name hint in `KeyHints.Renamed`.
 3. Update `RecipeStyleTests` order lists, run `dotnet test`, relock only if a hash input really changed.
 4. Editor support follows by itself: the VS Code extension (`vscode-gamey/`) gets its keys, help texts and checks from
    `KeyHints` and the resolver through `gamey lsp`. Only a new **kind of value** (a new list of choices, a new

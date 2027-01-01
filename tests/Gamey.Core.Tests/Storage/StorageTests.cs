@@ -129,7 +129,7 @@ public class StorageTests : IDisposable
         var v = new DiskutilVolumeProbe().Probe(_dir);
         Assert.False(string.IsNullOrEmpty(v.FileSystem));
         Assert.True(v.Writable);
-        Assert.Empty(StorageLocation.Problems(Path.Combine(_dir, "Gamey")).Where(p => p.Contains("read-only")));
+        Assert.DoesNotContain(StorageLocation.Problems(Path.Combine(_dir, "Gamey")), p => p.Contains("read-only"));
     }
 
     [Fact]

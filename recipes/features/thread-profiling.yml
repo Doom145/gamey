@@ -1,0 +1,14 @@
+# ─────────────────────────────────────────────────────────────
+#  Thread profiling functions
+#  For games that import Windows' thread profiling (Wuthering Waves since 4.0): without them the game doesn't load.
+# ─────────────────────────────────────────────────────────────
+name: Thread profiling functions
+description: Games that import Windows' thread profiling functions start; the functions answer that profiling isn't available.
+author: Gamey
+kind: feature
+protocol: 1
+version: 1
+scope: generic
+
+patches:
+  - patch: wine-kernel32-thread-profiling

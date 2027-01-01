@@ -1,0 +1,6 @@
+<Project>
+  <!-- Gamey only runs on macOS, so calls that Windows doesn't have (Unix file modes) are fine. -->
+  <ItemGroup>
+    <SupportedPlatform Remove="Windows" />
+  </ItemGroup>
+</Project>

@@ -9,6 +9,9 @@ author: Gamey
 kind: recipe
 protocol: 1
 
+store:
+  name: gryphlink
+
 uses:
   - recipe: endfield-base
   - feature: blur-behind-windows

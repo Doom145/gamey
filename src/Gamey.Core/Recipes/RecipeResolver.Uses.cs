@@ -85,6 +85,7 @@ public sealed partial class RecipeResolver
                     }
                     CollectShaderWarmup(root, path, node, ctx);
                     CollectGameFacts(root, path, node, ctx);
+                    CollectPlatform(root, path, node, ctx);
                     break;
                 case KeyHints.Feature:
                     CollectFixInfo(root, featureName, path, node, ctx);

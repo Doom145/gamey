@@ -1,6 +1,7 @@
 <!-- The look of the app: glass buttons, dark cards, thin lines. Controls here are used by class, e.g. <Button Classes="pill">. -->
 <Styles xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:vm="using:Gamey.App.ViewModels"
         xmlns:c="using:Gamey.App.Controls">
 
   <Styles.Resources>
@@ -172,6 +173,17 @@
   <Style Selector="Border.line"><Setter Property="BorderBrush" Value="{StaticResource Line}" /><Setter Property="BorderThickness" Value="0,1,0,0" /></Style>
   <!-- Lines go between the rows of a list, not above the first one -->
   <Style Selector="ItemsControl.lines > ContentPresenter:nth-child(1) > Border.line"><Setter Property="BorderThickness" Value="0" /></Style>
+  <!-- the small labels of a game: Native, Free, its store -->
+  <Style Selector="ItemsControl.tags">
+    <Setter Property="ItemsPanel"><ItemsPanelTemplate><WrapPanel ItemSpacing="5" LineSpacing="4" /></ItemsPanelTemplate></Setter>
+    <Setter Property="ItemTemplate"><DataTemplate x:DataType="vm:GameTag"><Border Classes="tag" Classes.free="{Binding IsFree}" Classes.native="{Binding IsNative}" ToolTip.Tip="{Binding Tip}"><TextBlock Text="{Binding Name}" /></Border></DataTemplate></Setter>
+  </Style>
+  <Style Selector="Border.tag"><Setter Property="Background" Value="#1FFFFFFF" /><Setter Property="CornerRadius" Value="6" /><Setter Property="Padding" Value="6,1" /></Style>
+  <Style Selector="Border.tag > TextBlock"><Setter Property="FontSize" Value="11" /><Setter Property="FontWeight" Value="Medium" /><Setter Property="Foreground" Value="#D1FFFFFF" /></Style>
+  <Style Selector="Border.tag.free"><Setter Property="Background" Value="#2E34C77B" /></Style>
+  <Style Selector="Border.tag.free > TextBlock"><Setter Property="Foreground" Value="#8CF0B8" /></Style>
+  <Style Selector="Border.tag.native"><Setter Property="Background" Value="#4D6D5FF2" /></Style>
+  <Style Selector="Border.tag.native > TextBlock"><Setter Property="Foreground" Value="#D6D0FF" /></Style>
   <Style Selector="Border.dot"><Setter Property="Width" Value="20" /><Setter Property="Height" Value="20" /><Setter Property="CornerRadius" Value="14" /><Setter Property="BorderBrush" Value="#99FFFFFF" /><Setter Property="BorderThickness" Value="1.5" /><Setter Property="VerticalAlignment" Value="Center" /></Style>
   <Style Selector="Border.dot.on"><Setter Property="Background" Value="#6D5FF2" /></Style>
   <Style Selector="Border.dot > TextBlock"><Setter Property="FontSize" Value="11" /><Setter Property="FontWeight" Value="Bold" /><Setter Property="HorizontalAlignment" Value="Center" /><Setter Property="VerticalAlignment" Value="Center" /></Style>

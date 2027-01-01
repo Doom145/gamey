@@ -15,6 +15,7 @@
               <ItemsPanelTemplate x:Key="Side"><StackPanel Orientation="Horizontal" Spacing="2" /></ItemsPanelTemplate>
             </StackPanel.Resources>
             <Border Classes="segs" IsVisible="{Binding ShowInstalled}"><ItemsControl ItemsSource="{Binding Sort}" ItemsPanel="{StaticResource Side}" ItemTemplate="{StaticResource Seg}" /></Border>
+            <Border Classes="segs" IsVisible="{Binding ShowsPrice}"><ItemsControl ItemsSource="{Binding Price}" ItemsPanel="{StaticResource Side}" ItemTemplate="{StaticResource Seg}" /></Border>
             <Border Classes="segs"><ItemsControl ItemsSource="{Binding Which}" ItemsPanel="{StaticResource Side}" ItemTemplate="{StaticResource Seg}" /></Border>
             <Button Classes="pill" Content="{Binding SelectLabel}" Command="{Binding FlipSelectCommand}" IsVisible="{Binding CanSelect}" />
           </StackPanel>
@@ -30,7 +31,8 @@
                       <c:Tile Width="40" Height="40" Icon="{Binding Item.Icon}" />
                       <StackPanel Grid.Column="1" VerticalAlignment="Center">
                         <TextBlock Classes="name" Text="{Binding Title}" />
-                        <TextBlock FontSize="12" TextTrimming="CharacterEllipsis"><Run Text="{Binding Note, Mode=OneWay}" Foreground="{Binding Tone}" /><Run Text="{Binding Gap, Mode=OneWay}" /><Run Text="{Binding Sub, Mode=OneWay}" Foreground="{StaticResource Soft}" /></TextBlock>
+                        <TextBlock FontSize="12" TextTrimming="CharacterEllipsis" IsVisible="{Binding HasLine}"><Run Text="{Binding Note, Mode=OneWay}" Foreground="{Binding Tone}" /><Run Text="{Binding Gap, Mode=OneWay}" /><Run Text="{Binding Sub, Mode=OneWay}" Foreground="{StaticResource Soft}" /></TextBlock>
+                        <ItemsControl Classes="tags" ItemsSource="{Binding Item.Tags}" Margin="0,4,0,0" />
                       </StackPanel>
                       <Border Grid.Column="2" Classes="dot" Classes.on="{Binding Picked}" IsVisible="{Binding Picking}"><TextBlock Text="{Binding Mark}" /></Border>
                     </Grid>

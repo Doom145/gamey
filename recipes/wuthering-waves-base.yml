@@ -1,0 +1,48 @@
+# ─────────────────────────────────────────────────────────────
+#  Wuthering Waves - shared setup of the Windows version
+#  Unreal Engine 4.26 on D3DMetal, protected by ACE like Strinova and Arknights: Endfield. The launcher offers DirectX 11
+#  and 12. SteamOS=1 and SteamDeck=1, often advised for Linux, are left out: they break the game's videos since 3.4.
+# ─────────────────────────────────────────────────────────────
+name: Wuthering Waves – shared setup
+description: ACE anti-cheat, DirectX on Metal, DLSS through MetalFX, raw mouse input and Game Mode for the Windows version of Wuthering Waves.
+author: Gamey
+kind: recipe
+protocol: 1
+
+engine: cx-wine-26.3
+
+game_program: Client-Win64-Shipping.exe
+game_engine: unreal
+graphics_api:
+  - dx11
+  - dx12
+
+wine:
+  sync: msync
+  architecture: 64-bit
+  windows_version: Windows 10
+
+uses:
+  - feature: metal
+  - feature: d3dmetal-pso-fix
+    options:
+      - timestamps      # GPU time in the HUD; still 0.00 in the open world
+      - frame-latency
+  - feature: metalfx-dlss
+    options:
+      - nvidia
+  - feature: rosetta-compat
+  - feature: raw-mouse
+  - feature: game-mode
+  - feature: smooth-registry-save
+  - feature: object-directory-fix
+  - feature: msync-fixes
+  - feature: ace-anticheat
+  - feature: kuro-launcher
+  - feature: thread-profiling   # needed since game version 4.0
+  - feature: command-q
+
+environment:
+  # Meant to make the game offer DLSS, which it is said to do by the card's name. Not confirmed in the game yet.
+  D3DM_DEVICE_ID: "0x2684"
+  D3DM_DEVICE_DESCRIPTION: "NVIDIA GeForce RTX 4090"

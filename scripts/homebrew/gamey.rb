@@ -4,7 +4,7 @@ cask "gamey" do
 
   url "https://github.com/DarkNebula0/gamey/releases/download/v#{version}/Gamey-#{version}.zip"
   name "Gamey"
-  desc "Plays Windows games with Wine bottles made from recipes"
+  desc "Plays Windows games in Wine, and Mac games, set up from recipes"
   homepage "https://github.com/DarkNebula0/gamey"
 
   depends_on arch: :arm64

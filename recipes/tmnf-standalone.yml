@@ -9,6 +9,9 @@ kind: recipe
 protocol: 1
 wip: "native ARM64 Wine 12.0-rc1 with FEX-Emu and mtld3d (Direct3D 9 on Metal); needs an Apple developer account to build the engine. reduced-x87 may change physics slightly."
 
+store:
+  name: website
+
 engine: wine-12.0-rc1-arm64
 
 wine:

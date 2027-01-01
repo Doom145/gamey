@@ -1,6 +1,6 @@
 # Gamey
 
-Gamey makes Wine bottles for Windows games on Apple silicon Macs from **recipes**: small YAML files that say which Wine
+Gamey starts Mac games from the App Store and Steam for Mac, and makes Wine bottles for Windows games on Apple silicon Macs from **recipes**: small YAML files that say which Wine
 to build (with which patches), which graphics layer to use, what to install and what to start. Every bottle can switch
 features on for itself, and logging or comparison switches can be used for a single run.
 

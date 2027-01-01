@@ -142,7 +142,7 @@
                     <Button Classes="row" CornerRadius="15" MinHeight="50" Padding="12,7" Command="{Binding Pick}">
                       <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="11">
                         <c:Tile Width="34" Height="34" Icon="{Binding Item.Icon}" />
-                        <StackPanel Grid.Column="1" VerticalAlignment="Center"><TextBlock Classes="name" FontWeight="SemiBold" Text="{Binding Title}" /><TextBlock FontSize="12" Text="{Binding Store}" TextTrimming="CharacterEllipsis" /></StackPanel>
+                        <StackPanel Grid.Column="1" VerticalAlignment="Center"><TextBlock Classes="name" FontWeight="SemiBold" Text="{Binding Title}" /><ItemsControl Classes="tags" ItemsSource="{Binding Item.Tags}" Margin="0,3,0,0" /></StackPanel>
                         <Border Grid.Column="2" Classes="dot" Classes.on="{Binding On}"><TextBlock Text="{Binding Mark}" /></Border>
                       </Grid>
                     </Button>

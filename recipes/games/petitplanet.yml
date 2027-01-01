@@ -6,6 +6,7 @@ description: HoYoverse's cozy life-sim on your own little planet. Installed thro
 author: Gamey
 kind: game
 protocol: 1
+free: true
 
 installs:
   - name: HoYoPlay

@@ -7,6 +7,7 @@ author: Gamey
 kind: game
 protocol: 1
 wip: "native Apple silicon Wine with FEX-Emu and mtld3d (Direct3D 9 on Metal): runs a race at 100-300 fps; fullscreen and physics checks still open."
+free: true
 
 installs:
   - name: Nadeo

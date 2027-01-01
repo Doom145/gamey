@@ -60,10 +60,7 @@ public sealed partial class BottleService
         var (resolved, settings) = ResolveRecipe(RootFor(recipeCommit), recipeId);   // throws before anything is written
         await BuildNativesAsync(resolved, ct);
 
-        Directory.CreateDirectory(layout.Prefix);
-        Directory.CreateDirectory(layout.Mods);
-        Directory.CreateDirectory(layout.Snapshots);
-        Directory.CreateDirectory(layout.Logs);
+        CreateFolders(layout, settings);
 
         var config = new BottleConfig
         {
@@ -85,6 +82,7 @@ public sealed partial class BottleService
         var layout = bottle.Layout;
         var config = bottle.Config;
         var settings = config.Settings;
+        if (settings.IsMacOS) return InitializeMac(bottle);
 
         var usesEngine = settings.Engine is not null && settings.EngineFingerprint is not null;
         var built = usesEngine ? new EngineStore(Home).WineFor(settings.Engine!, settings.EngineFingerprint!) : null;
@@ -257,10 +255,7 @@ public sealed partial class BottleService
         SharedSteam.Unlink(layout);
         if (Directory.Exists(layout.Prefix)) Directory.Delete(layout.Prefix, recursive: true);
         if (Directory.Exists(layout.Logs)) Directory.Delete(layout.Logs, recursive: true);
-        Directory.CreateDirectory(layout.Prefix);
-        Directory.CreateDirectory(layout.Logs);
-        Directory.CreateDirectory(layout.Mods);
-        Directory.CreateDirectory(layout.Snapshots);
+        CreateFolders(layout, settings);
 
         bottle.Config.Settings = settings;
         bottle.Config.Status = BottleStatus.Created;
@@ -425,8 +420,8 @@ public sealed partial class BottleService
         foreach (var f in old.Features.Select(F).Except(now.Features.Select(F))) list.Add($"feature off: {f}");
         Dict("environment", old.Environment, now.Environment);
         Dict("dll override", old.DllOverrides, now.DllOverrides);
-        if (old.Launch.Program != now.Launch.Program || old.Launch.Arguments != now.Launch.Arguments)
-            list.Add($"launch: {now.Launch.Program} {now.Launch.Arguments}".TrimEnd());
+        if (old.Launch.Program != now.Launch.Program || old.Launch.Arguments != now.Launch.Arguments || old.Launch.App != now.Launch.App)
+            list.Add($"launch: {now.Launch.App ?? now.Launch.Program} {now.Launch.Arguments}".TrimEnd());
         foreach (var n in now.Native.Where(n => !old.Native.Any(o => o.Name == n.Name && o.Sha256 == n.Sha256))) list.Add($"native library: {n.Name} ({n.Sha256[..12]})");
         foreach (var n in old.Native.Where(o => !now.Native.Any(x => x.Name == o.Name))) list.Add($"native library removed: {n.Name}");
         foreach (var d in now.WineDlls.Where(d => !old.WineDlls.Any(o => o.Name == d.Name && o.From == d.From && o.Unix == d.Unix))) list.Add($"wine dll: {d.Name} ← {d.From}");
@@ -488,6 +483,7 @@ public sealed partial class BottleService
         try { now = ResolveRecipe(RootFor(c), c.Recipe, c.ExtraFeatures, c.DebugTags).Item2; }
         catch (BottleException) { return false; }
         if (DescribeChanges(c.Settings, now).Count == 0) return false;
+        if (now.IsMacOS) return true;
         var usesEngine = now.Engine is not null && now.EngineFingerprint is not null;
         var built = usesEngine ? new EngineStore(Home).WineFor(now.Engine!, now.EngineFingerprint!) : null;
         return _locator.Locate(now.Wine.Program, now.Wine.Version, built, usesEngine) is not null

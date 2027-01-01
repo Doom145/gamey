@@ -98,7 +98,7 @@ async function runOnRecipe(fits: boolean) {
 }
 
 const kinds: { label: string; folder: string; description: string }[] = [
-  { label: "Setup recipe", folder: "", description: "How one bottle is made for a game and launcher (most common)" },
+  { label: "Setup recipe", folder: "", description: "How one game from one store is set up, for Windows or Mac games (most common)" },
   { label: "Game", folder: "games", description: "What the Library shows; points at its setups" },
   { label: "Feature", folder: "features", description: "A ready-made behaviour setups switch on" },
   { label: "Test", folder: "tests", description: "A measurement or check run inside a bottle" },

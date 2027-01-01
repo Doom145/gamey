@@ -1,0 +1,20 @@
+# ─────────────────────────────────────────────────────────────
+#  Helltaker - the Mac version, via Steam for Mac
+#  A Unity 2019 game for Intel Macs, about 350 MB; Apple silicon runs it with Rosetta. No Wine.
+#  Use:  gamey install helltaker
+# ─────────────────────────────────────────────────────────────
+name: Helltaker (Steam for Mac)
+description: The Mac version of Helltaker, installed through Steam for Mac.
+author: Gamey
+kind: recipe
+protocol: 2
+
+platform: macos
+store:
+  name: steam
+  app_id: "1289310"
+
+game_engine: unity
+
+uses:
+  - feature: metal-native

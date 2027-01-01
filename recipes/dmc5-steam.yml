@@ -8,6 +8,10 @@ author: Gamey
 kind: recipe
 protocol: 1
 
+store:
+  name: steam
+  app_id: "601150"
+
 uses:
   - feature: steam-client
   - feature: retina

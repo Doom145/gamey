@@ -35,21 +35,26 @@ internal static class HelpCatalog
                 ],
                 Examples = ["gamey start overwatch-2-steam", "gamey start overwatch-2-steam 2"],
             },
+            new("store", "<bottle>", "open a Mac game in the App Store or Steam for Mac")
+            {
+                Details = "For Mac games. You install the game there yourself; Gamey finds it when the download is done.",
+                Examples = ["gamey store wuthering-waves-mac-app-store"],
+            },
             new("stop", "<bottle> | --all", "close everything running in a bottle")
             {
-                Details = "Closes the game right away, without saving. Use it when a game hangs or its launcher won't quit.",
+                Details = "Closes the game right away, without saving (a Mac game is asked to quit instead). Use it when a game hangs or its launcher won't quit.",
                 Options = [("--all", "close every running bottle, and Wine processes that were left behind")],
                 Examples = ["gamey stop overwatch-2-steam", "gamey stop --all"],
             },
             new("steam", "", "the Steam all bottles share, and its games")
             {
-                Details = "Steam is installed once. Every Steam game finds its downloads there.",
+                Details = "Steam for Windows games is installed once, and every one of them finds its downloads there. Your own Steam for Mac is listed below it.",
                 Options = [Json], Examples = ["gamey steam"],
             },
             new("steam open", "", "open Steam itself: store, downloads, settings")
             {
                 Details = "Opens it in a bottle of its own called 'steam', which is made the first time.",
-                Options = [("--bottle <bottle>", "open it in this bottle instead")],
+                Options = [("--bottle <bottle>", "open it in this bottle instead"), ("--mac", "open your own Steam for Mac")],
                 Examples = ["gamey steam open"],
             },
             new("steam stop", "", "close the Steam opened with  gamey steam open")
@@ -85,7 +90,8 @@ internal static class HelpCatalog
             new("bottle delete", "<bottle>", "delete a bottle and everything in it")
             {
                 Details = "Asks first. The shared Steam and its games are not deleted.",
-                Options = [("--yes", "don't ask")], Examples = ["gamey bottle delete overwatch-2-steam"],
+                Options = [("--yes", "don't ask"), ("--with-game", "a Mac game itself too: Steam asks to uninstall it, any other goes to the Trash")],
+                Examples = ["gamey bottle delete overwatch-2-steam"],
             },
             new("bottle create", "<name> --recipe <recipe>", "make a bottle from any recipe")
             {

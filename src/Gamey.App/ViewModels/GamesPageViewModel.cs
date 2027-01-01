@@ -10,6 +10,7 @@ namespace Gamey.App.ViewModels;
 public sealed record GameTile(GameItem Item, string Sub, string Note, IBrush Tone, bool Picking, bool Picked, ICommand Open, ICommand? Install)
 {
     public string Title => Item.Title;
+    public bool HasLine => Note.Length + Sub.Length > 0;
     public bool CanInstall => Install is not null;
     public string Gap => Note.Length > 0 && Sub.Length > 0 ? " · " : "";
     public string Mark => Picked ? "✓" : "";
@@ -22,7 +23,7 @@ public sealed partial class GamesPageViewModel(ShellViewModel shell) : ViewModel
 {
     public ShellViewModel Shell => shell;
     private readonly HashSet<string> _picked = new();
-    private bool _bySize;
+    private bool _bySize, _onlyFree;
 
     [ObservableProperty] public partial bool ShowInstalled { get; set; } = true;
     [ObservableProperty] public partial bool Selecting { get; set; }
@@ -33,6 +34,9 @@ public sealed partial class GamesPageViewModel(ShellViewModel shell) : ViewModel
     public string Title => ShowInstalled ? "All games" : "Add games";
     public string Text { get; private set; } = "";
     public IReadOnlyList<Choice> Which { get; private set; } = [];
+    /// <summary>Everything or only what is free, for the games to add.</summary>
+    public IReadOnlyList<Choice> Price { get; private set; } = [];
+    public bool ShowsPrice => Price.Count > 0;
     public IReadOnlyList<Choice> Sort { get; private set; } = [];
     public bool CanSelect => ShowInstalled && !shell.DriveOff && shell.Library.Count > 0;
     public string SelectLabel => Selecting ? "Done" : "Select";
@@ -55,12 +59,13 @@ public sealed partial class GamesPageViewModel(ShellViewModel shell) : ViewModel
         var q = shell.Query.Trim();
         var library = shell.Library;
         var shown = (ShowInstalled ? library : shell.All.Except(library)).Where(g => GameSearch.Matches(g.Game, q));
+        if (!ShowInstalled && _onlyFree) shown = shown.Where(g => g.Free);
         if (_bySize) shown = shown.OrderByDescending(g => g.Size(memory) ?? 0).ThenBy(g => g.Title);
         Tiles = Keep(Tiles, shown.Select(g =>
         {
             var (note, tone) = shell.NoteOf(g);
             var size = g.Size(memory) is { } n ? Format.Size(n) : "";
-            var sub = !ShowInstalled ? "From " + g.Stores : string.Join(" · ", new[] { note.Length == 0 ? g.Main?.Store : null, size }.Where(s => !string.IsNullOrEmpty(s)));
+            var sub = !ShowInstalled ? "" : size.Length > 0 ? size : note.Length == 0 ? "Ready to play" : "";
             return new GameTile(g, sub, note, tone, Selecting, _picked.Contains(g.Id),
                 new RelayCommand(() =>
                 {
@@ -73,10 +78,13 @@ public sealed partial class GamesPageViewModel(ShellViewModel shell) : ViewModel
         var total = Total(library);
         Text = q.Length > 0 ? $"{Format.Games(Tiles.Count)} for “{q}”"
             : ShowInstalled ? Format.Games(library.Count) + (total > 0 ? ", " + Format.Size(total) : "")
+            : _onlyFree ? $"{Format.Games(Tiles.Count)} you can play for free"
             : $"{Format.Games(Tiles.Count)} that Gamey can set up for you";
         Which = Keep(Which, [Pick("Installed", ShowInstalled, () => (ShowInstalled, Selecting) = (true, false)), Pick("Not installed", !ShowInstalled, () => (ShowInstalled, Selecting) = (false, false))], SameChoice);
         Sort = Keep(Sort, ShowInstalled ? [Pick("A to Z", !_bySize, () => _bySize = false), Pick("Size", _bySize, () => _bySize = true)] : [], SameChoice);
-        Empty = Tiles.Count > 0 || !shell.Loaded || shell.NoRecipes ? "" : q.Length > 0 ? "No game matches your search." : ShowInstalled ? "Nothing installed yet. Pick your first game under “Not installed”." : "You have every game Gamey knows.";
+        var toAdd = shell.All.Except(library).ToList();
+        Price = Keep(Price, !ShowInstalled && (_onlyFree || toAdd.Any(g => g.Free)) ? [Pick("Any price", !_onlyFree, () => _onlyFree = false), Pick("Free", _onlyFree, () => _onlyFree = true)] : [], SameChoice);
+        Empty = Tiles.Count > 0 || !shell.Loaded || shell.NoRecipes ? "" : q.Length > 0 ? _onlyFree && !ShowInstalled ? "No free game matches your search." : "No game matches your search." : ShowInstalled ? "Nothing installed yet. Pick your first game under “Not installed”." : _onlyFree && toAdd.Count > 0 ? "You have every free game Gamey knows." : "You have every game Gamey knows.";
         var picked = library.Where(g => _picked.Contains(g.Id)).ToList();
         PickedText = picked.Count == 0 ? "Pick the games you want to remove." : $"{Format.Games(picked.Count)} picked{(Total(picked) is > 0 and var t ? ", " + Format.Size(t) : "")}";
         OnPropertyChanged(string.Empty);

@@ -1,0 +1,41 @@
+# ─────────────────────────────────────────────────────────────
+#  Kuro Games launcher
+#  Its window is a web page (its own Edge WebView2), which draws through DirectComposition from Windows 8 on. Wine has no
+#  DirectComposition, so only the web view is told it runs on Windows 7 and draws the older way. The game sees no change.
+#  Found by proton-anime (MrLGamer). Its GPU process crashes under D3DMetal, so it draws on the CPU, like Steam's window.
+#  The page belongs to another process than the launcher's layered window; the two patches let its picture through.
+# ─────────────────────────────────────────────────────────────
+name: Kuro Games launcher
+description: The launcher of Wuthering Waves shows its page instead of an empty window.
+author: Gamey
+kind: feature
+protocol: 1
+version: 1
+scope:
+  game: Client-Win64-Shipping.exe
+
+uses:
+  - feature: game-arguments
+
+patches:
+  - patch: wine-server-layered-other-process
+  - patch: wine-win32u-layered-shared-surface
+
+environment:
+  WINE_APPEND_ARGS_KURO: "msedgewebview2.exe= --no-sandbox --disable-gpu-compositing --in-process-gpu --use-gl=angle --use-angle=swiftshader"
+
+registry:
+  HKCU\Software\Wine\AppDefaults\msedgewebview2.exe:
+    Version: win7
+
+debug:
+  devtools:
+    description: For one run, opens the launcher page's Chromium debug port 9222 on this Mac, to see what the page draws (http://127.0.0.1:9222/json).
+    kind: flag
+    environment:
+      WINE_APPEND_ARGS_KURO: "msedgewebview2.exe= --no-sandbox --disable-gpu-compositing --in-process-gpu --use-gl=angle --use-angle=swiftshader --remote-debugging-port=9222 --remote-allow-origins=*"
+  window-log:
+    description: Logs how the launcher and its web view create, draw and copy their windows (WINEDEBUG +win for these two programs), for an empty or invisible launcher.
+    kind: log
+    environment:
+      WINEDEBUG: "launcher_main.exe:+win,msedgewebview2.exe:+win"

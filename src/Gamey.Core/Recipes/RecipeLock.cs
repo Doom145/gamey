@@ -111,7 +111,7 @@ public static class RecipeLock
         sb.Append($"description: The engine, runtimes, features and patches {recipe} was last tested with.\n");
         sb.Append("author: Gamey\n");
         sb.Append("kind: lock\n");
-        sb.Append($"protocol: {KeyHints.CurrentProtocol}\n");
+        sb.Append($"protocol: {KeyHints.UsualProtocol}\n");
         sb.Append($"recipe: {recipe}\n");
         sb.Append($"tested: \"{tested}\"\n");
         if (!string.IsNullOrWhiteSpace(note)) sb.Append($"note: \"{note.Replace("\\", "\\\\").Replace("\"", "\\\"")}\"\n");

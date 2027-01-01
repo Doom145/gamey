@@ -1,6 +1,6 @@
 # Gamey for VS Code
 
-A **side bar** with your games and bottles (like the CLI, as a menu), and help for writing Gamey recipes, the YAML files under `recipes/`. You don't need to be a programmer:
+A **side bar** with your Windows and Mac games and their bottles (like the CLI, as a menu), and help for writing Gamey recipes, the YAML files under `recipes/`. You don't need to be a programmer:
 most setups only combine features that already exist, and the editor tells you which ones there are and what they do.
 
 ## The side bar
@@ -8,7 +8,10 @@ most setups only combine features that already exist, and the editor tells you w
 Click the gamepad in the activity bar (left edge). Three lists:
 
 - **Games**: every game in `recipes/games/`, installed or not, and where you can get it (Steam, Battle.net …).
+  **Native** marks games with a Mac version, which runs without Wine; **Free** marks free games; **⚠ WIP** marks setups that
+  aren't finished, with the reason in the tooltip.
   ▶ plays an installed one, ⬇ installs it (`gamey install <game> --via <where>`), ■ stops it while it runs.
+  A Mac game comes from the App Store or Steam for Mac: Gamey opens it there, and the game turns ready when the download is done.
   Each setup also says whether it is play-tested as it is now (✓ play-tested, ⚠ changed since tested, ⚠ bumped, not
   locked); the tooltip lists what changed since the play-test (`gamey recipe status`).
 - **Bottles**: every bottle with its state: ● running, ✓ ready, needs its engine built, needs Apple's D3DMetal, failed.
@@ -20,9 +23,11 @@ Click the gamepad in the activity bar (left edge). Three lists:
 
   Right-click a bottle for the rest: refresh from its recipe (keeps installed games), set up Wine, run its setup
   steps, build its engine, verify, shader warm-up, open its recipe, folder or a log, recreate, delete.
-- **Tools**: the **Shared Steam** (one Steam for all Steam games) with the games it has downloaded; its button opens
+  A Mac game only shows what makes sense without Wine. Deleting it asks whether the game itself should go too.
+- **Tools**: **Steam for Windows games** (one Steam for all of them) with the games it has downloaded; its button opens
   Steam itself, without a game (store, downloads, log in), in the bottle Steam already runs in or the one used last
-  (`gamey steam open`). The same button sits at the top of Games. Then where Gamey keeps everything, the engines your bottles use and whether they are built, installing the
+  (`gamey steam open`). The same button sits at the top of Games. **Steam for Mac** is your own Steam, with
+  its own games (`gamey steam open --mac`). Then where Gamey keeps everything, the engines your bottles use and whether they are built, installing the
   build tools, getting Apple's D3DMetal, updating recipes, **Play-test status** (how many setups need playing after a
   shared change; opens `gamey recipe status`), the D3DMetal log.
 
@@ -77,7 +82,8 @@ is open, so a game you start or quit shows up as running or not.
 - **Placeholders** like `{bottle}`, `{engine}`, `{native:d3dm-pso-shim}` or `{game_program}` are highlighted and
   completed after `{`; engine build steps get their own set (`{source}`, `{prefix}`, `{jobs}` …).
 - **A new file in two steps.** *Gamey: New recipe file…* (also in the Explorer's right-click menu on the recipes
-  folder) asks what you want to make and its name, then offers a complete template. In any empty `.yml` under
+  folder) asks what you want to make and its name, then offers a complete template; for a setup recipe there is one for
+  Windows games, one for Mac games from Steam and one for Mac games from the App Store. In any empty `.yml` under
   `recipes/`, the first suggestion is that template.
 - **Commands** (Cmd+Shift+P, "Gamey"): *Inspect recipe* (what the open setup adds up to), *Which features fit this game*,
   *Open the recipe protocol*, *Restart the language server*.

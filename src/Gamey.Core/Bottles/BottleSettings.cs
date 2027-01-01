@@ -14,6 +14,8 @@ public sealed class WineSettings
 public sealed class LaunchSettings
 {
     public string? Program { get; set; }
+    /// <summary>The Mac app to start (its bundle id), for platform macos.</summary>
+    public string? App { get; set; }
     /// <summary>All arguments on one line, for reading.</summary>
     public string? Arguments { get; set; }
     /// <summary>The arguments one by one, as the program receives them.</summary>
@@ -43,6 +45,14 @@ public sealed class NativeRef
 /// <summary>The resolved recipe in typed form – what a bottle is configured with.</summary>
 public sealed class BottleSettings
 {
+    /// <summary>"macos" for a Mac app; empty for a Windows game in Wine, as in every bottle made before there was a choice.</summary>
+    public string? Platform { get; set; }
+    [YamlDotNet.Serialization.YamlIgnore] public bool IsMacOS => Platform == Platforms.MacOS;
+    /// <summary>The store the game comes from and its id there (`store:`).</summary>
+    public string? Store { get; set; }
+    public string? StoreAppId { get; set; }
+    /// <summary>How the Mac app is looked for (see NativeApps.KeyOf).</summary>
+    [YamlDotNet.Serialization.YamlIgnore] public string? MacAppKey => IsMacOS ? Gamey.Core.Native.NativeApps.KeyOf(Store, StoreAppId, Launch.App) : null;
     public WineSettings Wine { get; set; } = new();
     public Dictionary<string, string> Environment { get; set; } = new();
     /// <summary>Destination path (placeholders allowed, inside the bottle) → text, written before each start. See <see cref="RecipeFiles"/>.</summary>
@@ -80,6 +90,9 @@ public sealed class BottleSettings
     {
         var s = new BottleSettings
         {
+            Platform = r.IsMacOS ? r.Platform : null,
+            Store = r.Store?.Name,
+            StoreAppId = r.Store?.AppId,
             Wine = new WineSettings
             {
                 Version = r.Get("wine.version") ?? r.Engine,   // with an engine, its name is the Wine version
@@ -88,7 +101,7 @@ public sealed class BottleSettings
                 WindowsVersion = r.Get("wine.windows_version"),
                 Program = r.Get("wine.program"),
             },
-            Launch = new LaunchSettings { Program = r.Get("launch.program") },
+            Launch = new LaunchSettings { Program = r.Get("launch.program"), App = r.Get("launch.app") },
             Downloads = r.Downloads.Select(d => new DownloadStep { Url = d.Url, Sha256 = d.Sha256, As = d.As }).ToList(),
             Installs = r.Installs.Select(i => new InstallFileStep { File = i.File, Arguments = i.Arguments.ToList() }).ToList(),
             Engine = r.Engine,

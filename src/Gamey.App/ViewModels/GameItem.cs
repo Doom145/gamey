@@ -22,9 +22,15 @@ public enum Stage
 }
 
 /// <summary>One way to get a game (Steam, Battle.net…) and what this Mac has of it. Read from disk in one go, then only looked at.</summary>
-public sealed record SetupState(string Store, string Recipe, string Description, IReadOnlyList<Bottle> Bottles, Bottle? Bottle, bool Steam, string? SteamAppId, SteamApp? SteamApp, Stage Stage, bool NewerRecipe, ControllerState? Controller = null)
+public sealed record SetupState(string Store, string Recipe, string Description, IReadOnlyList<Bottle> Bottles, Bottle? Bottle, bool Steam, string? SteamAppId, SteamApp? SteamApp, Stage Stage, bool NewerRecipe, ControllerState? Controller = null,
+    bool Mac = false, string? StoreAppId = null, string? MacAppId = null)
 {
+    /// <summary>A Mac game's store, "App Store" or "Steam": the person installs it there, Gamey notices. Null for all others.</summary>
+    public string? MacStore { get; init; }
+    public bool FromMacSteam => MacStore == "Steam";
     public string? Slug => Bottle?.Slug;
+    /// <summary>What is still missing in this way to get the game, or "" when it is finished.</summary>
+    public string Wip { get; init; } = "";
 
     /// <summary>
     /// The bottle Play uses: the one picked, else a ready one made from the library, else any ready one. A setup can have
@@ -41,10 +47,12 @@ public sealed record SetupState(string Store, string Recipe, string Description,
         var bottle = Choose(mine, ws.Memory.Bottles.GetValueOrDefault(recipe));
         var stage = bottle is null ? Stage.None
             : bottle.Status != BottleStatus.Ready ? Stage.Unfinished
+            : s.IsMacOS ? (s.MacApp is null ? Stage.Prepared : Stage.Ready)
             : s.UsesSharedSteam ? (s.SteamAppId is null || s.InSharedSteam ? Stage.Ready : Stage.Prepared)
             : BottleSetup.NeedsInstaller(bottle) ? Stage.Prepared : Stage.Ready;
         return new SetupState(s.Install.Name ?? recipe, recipe, s.Install.Description ?? "", mine, bottle, s.UsesSharedSteam, s.SteamAppId, s.SteamApp, stage, bottle is not null && Newer(ws, bottle),
-            bottle is { Status: BottleStatus.Ready } ? ControllerOf(ws, bottle) : null);
+            bottle is { Status: BottleStatus.Ready } && !s.IsMacOS ? ControllerOf(ws, bottle) : null,
+            s.IsMacOS, s.Store?.AppId, s.MacAppId) { MacStore = !s.IsMacOS ? null : s.Store?.Name switch { Stores.AppStore => "App Store", Stores.Steam => "Steam", _ => null } };
     }
 
     /// <summary>The controller switch; null where there is no way to have one, also not with a newer version.</summary>
@@ -68,12 +76,28 @@ public sealed record SetupState(string Store, string Recipe, string Description,
     }
 }
 
+/// <summary>A small label of a game in the lists.</summary>
+public sealed record GameTag(string Name, string Tip)
+{
+    public static readonly GameTag Native = new("Native", "Runs on macOS itself, without Windows"), Free = new("Free", "Costs nothing to get and play");
+    public bool IsFree => this == Free;
+    public bool IsNative => this == Native;
+}
+
 /// <summary>A game in the lists: its name, picture and colours, and the state of each way to get it.</summary>
 public sealed partial class GameItem : ObservableObject
 {
     public GameDefinition Game { get; }
     public string Id => Game.Id;
     public string Title => Game.Title;
+    public bool Free => Game.Free;
+    /// <summary>The ways to get it that count: those on this Mac, or all of them while there is none.</summary>
+    private IEnumerable<SetupState> Ways => InLibrary ? Setups.Where(s => s.Stage != Stage.None) : Setups;
+    public bool Native => Ways.Any(s => s.Mac);
+    /// <summary>What kind of game it is, without its stores.</summary>
+    public IReadOnlyList<GameTag> Kinds => [.. Native ? [GameTag.Native] : Array.Empty<GameTag>(), .. Free ? [GameTag.Free] : Array.Empty<GameTag>()];
+    /// <summary>The kinds, then the stores it was installed from, or every store that has it.</summary>
+    public IReadOnlyList<GameTag> Tags => [.. Kinds, .. Ways.Select(s => s.Store).Select(s => new GameTag(s, "From " + s))];
     public string Wip { get; }
     public string Description { get; }
     public Palette Palette { get; }
@@ -103,7 +127,7 @@ public sealed partial class GameItem : ObservableObject
     {
         Icon.Reset();
         if (pictures.Find(Id, "icon") is { } own) Icon.Use(own);
-        else Icon.Load(async () => await new IconCache(home).LoadAsync(Game.Icon, Game.IconSha256, Game.FilePath).ConfigureAwait(false) ?? pictures.OwnIcon(this, home));
+        else Icon.Load(async () => await new IconCache(home).LoadAsync(Game.Icon, Game.IconSha256, Game.FilePath).ConfigureAwait(false) ?? await pictures.OwnIconAsync(this, home).ConfigureAwait(false));
     }
 
     /// <summary>The setup the lists speak about: the furthest one.</summary>

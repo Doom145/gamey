@@ -35,6 +35,7 @@ public enum StepState { Done, Now, Next }
 /// <summary>A repair: one button, and for the drastic ones a question first.</summary>
 public sealed partial class FixRow(string title, string text, string label, Func<FixRow, Task> run, string? ask = null, string? yes = null) : ObservableObject
 {
+    private readonly string _text = text, _label = label;   // what Reset brings back
     public string Title { get; } = title;
     [ObservableProperty] public partial string Text { get; set; } = text;
     [ObservableProperty] public partial string Label { get; set; } = label;
@@ -51,9 +52,9 @@ public sealed partial class FixRow(string title, string text, string label, Func
     }
 
     [RelayCommand]
-    private void Keep() => (Asking, Text) = (false, text);
+    private void Keep() => (Asking, Text) = (false, _text);
 
-    public void Reset() { Keep(); Label = label; }
+    public void Reset() { Keep(); Label = _label; }
 }
 
 /// <summary>The page of one game: play it, get it ready, choose its version, and look after its bottle.</summary>
@@ -83,6 +84,10 @@ public sealed partial class GamePageViewModel(ShellViewModel shell) : ViewModelB
     public bool ShowsWarmup => Warmup.Shown && _warmupOf == Setup?.Recipe;
     /// <summary>The Steam app whose download was asked for.</summary>
     private string? _awaitedApp;
+
+    /// <summary>The store was opened for this setup: from now on Gamey waits for the game to appear.</summary>
+    public void AwaitStore(SetupState s) { _awaitedApp = s.StoreAppId; shell.ShowAll(); }
+    private bool WaitsForStore => Setup is { MacStore: not null } s && _awaitedApp == s.StoreAppId;
 
     // ---------------------------------------------------------------- which game
 
@@ -129,7 +134,9 @@ public sealed partial class GamePageViewModel(ShellViewModel shell) : ViewModelB
     public string Title => Item?.Title ?? "";
     public string Description => Item?.Description ?? "";
     public IconViewModel? Icon => Item?.Icon;
-    public string Wip => Item?.Wip ?? "";
+    /// <summary>The warning of the store that is picked: one version of a game can be finished while another hardly runs.</summary>
+    public string Wip => Setup?.Wip ?? Item?.Wip ?? "";
+    public IReadOnlyList<GameTag> Kinds => Item?.Kinds ?? [];
     public bool IsWip => Wip.Length > 0;
 
     private Stage Stage => Setup?.Stage ?? Stage.None;
@@ -143,7 +150,7 @@ public sealed partial class GamePageViewModel(ShellViewModel shell) : ViewModelB
         : Doing.Length > 0 && !Running ? Doing
         : Running ? "Running"
         : Job is { } job ? job.Running ? "Being prepared" : "Waiting its turn"
-        : Stage switch { Stage.Ready => "Ready to play", Stage.Prepared => "Prepared", Stage.Unfinished => "Not finished yet", _ => "Not installed" };
+        : Stage switch { Stage.Ready => "Ready to play", Stage.Prepared when WaitsForStore => Setup!.FromMacSteam ? "Waiting for Steam" : "Waiting for the App Store", Stage.Prepared => "Prepared", Stage.Unfinished => "Not finished yet", _ => "Not installed" };
     public IBrush StateTone => Away || Doing.Length > 0 || Job is not null || Stage is Stage.Prepared or Stage.Unfinished ? Ink.Wait : Running || Stage == Stage.Ready ? Ink.Good : Ink.Quiet;
     public string VersionLine => Setup is not { } s ? "" : _versions is null ? s.Store : $"{s.Store} · {(Used is { IsNewest: false } v ? $"tested version from {v.Name}" : s.NewerRecipe ? "an update is ready" : "newest version")}";
 
@@ -156,9 +163,9 @@ public sealed partial class GamePageViewModel(ShellViewModel shell) : ViewModelB
         {
             Stage.Ready => "Play",
             Stage.Prepared when WaitsForDownload => "Waiting for download…",
-            Stage.Prepared => s.Steam ? "Download in Steam" : "Open installer",
+            Stage.Prepared => s.Steam || s.FromMacSteam ? "Download in Steam" : s.MacStore is not null ? "Open App Store" : "Open installer",
             Stage.Unfinished => "Continue",
-            _ => !shell.Setup.PartsReady || shell.Work.NeedsStorageChoice ? "Set up Gamey first" : s.Steam && !shell.Steam.IsReady ? "Set up Steam first" : "Install",
+            _ => !s.Mac && !shell.Setup.PartsReady || shell.Work.NeedsStorageChoice ? "Set up Gamey first" : s.Steam && !shell.Steam.IsReady ? "Set up Steam first" : "Install",
         };
     public bool CanAct => Setup is not null && !Away && shell.Loaded && (Running || Doing.Length == 0 && Job is null && !(Stage == Stage.Prepared && WaitsForDownload));
 
@@ -168,8 +175,9 @@ public sealed partial class GamePageViewModel(ShellViewModel shell) : ViewModelB
     public string StepsTitle => Stage == Stage.None && Job is null ? "Three steps until you play" : Stage == Stage.Prepared ? "Step 2 of 3" : "Step 1 of 3";
     public IReadOnlyList<StepRow> Steps => Setup is not { } s ? [] :
     [
-        new("1", "Gamey prepares it", "This runs by itself. You can do something else meanwhile.", Stage == Stage.Prepared ? StepState.Done : StepState.Now),
-        s.Steam ? new("2", "Download it in Steam", "Steam opens and asks to install the game. Say yes and let it finish.", Stage == Stage.Prepared ? StepState.Now : StepState.Next)
+        new("1", "Gamey prepares it", s.Mac ? "It’s a Mac game, so this takes only a moment." : "This runs by itself. You can do something else meanwhile.", Stage == Stage.Prepared ? StepState.Done : StepState.Now),
+        s.Steam || s.FromMacSteam ? new("2", "Download it in Steam", "Steam opens and asks to install the game. Say yes and let it finish.", Stage == Stage.Prepared ? StepState.Now : StepState.Next)
+                : s.MacStore is not null ? new("2", "Get it in the App Store", "Click Get there. Gamey notices when the download is done.", Stage == Stage.Prepared ? StepState.Now : StepState.Next)
                 : new("2", "Install it", "The installer opens in its own window. Follow it, and sign in there if it asks.", Stage == Stage.Prepared ? StepState.Now : StepState.Next),
         new("3", "Play", "From then on it’s just one button.", StepState.Next),
     ];
@@ -190,7 +198,7 @@ public sealed partial class GamePageViewModel(ShellViewModel shell) : ViewModelB
     private SetupVersion? Used => _versions is not { } v || Setup is not { } s ? null : s.Bottle is null && _chosen.TryGetValue(s.Recipe, out var c) ? c : v.Used(s.Bottle);
     private SetupVersion? Selected => _versions?.Versions.FirstOrDefault(v => v.Id == _selected) ?? Used;
     private bool HasBottle => Setup?.Bottle?.Status == BottleStatus.Ready;
-    private GamePane Pane => _pane == GamePane.Bottle && !HasBottle ? GamePane.Overview : _pane;
+    private GamePane Pane => _pane == GamePane.Bottle && (!HasBottle || Setup?.Mac == true) ? GamePane.Overview : _pane;
     public bool ShowsOverview => Pane == GamePane.Overview && !Away;
     public bool ShowsBottle => Pane == GamePane.Bottle && !Away;
     public bool ShowsVersions => Pane == GamePane.Versions && !Away;
@@ -202,10 +210,13 @@ public sealed partial class GamePageViewModel(ShellViewModel shell) : ViewModelB
     public bool ShowsOptions => ShowsOverview && HasBottle;
     public IReadOnlyList<NeedRow> Needs => Setup is not { } s ? [] :
     [
-        shell.Setup.PartsReady && !shell.Work.NeedsStorageChoice ? new("Your Mac is ready", "The parts from Apple are here.", true) : new("Your Mac isn’t ready yet", "The big button leads you through it, once for all games.", false),
+        s.Mac && !shell.Work.NeedsStorageChoice ? new("It’s a Mac game", "It runs without Windows, so nothing else has to be set up.", true)
+        : shell.Setup.PartsReady && !shell.Work.NeedsStorageChoice ? new("Your Mac is ready", "The parts from Apple are here.", true) : new("Your Mac isn’t ready yet", "The big button leads you through it, once for all games.", false),
         s.Steam ? shell.Steam.IsReady ? new("You’re signed in to Steam", "The game has to belong to this Steam account.", true) : new("Steam isn’t set up yet", "The big button takes you there. You sign in once for all Steam games.", false)
                 : new($"You get it from {s.Store}", s.Description, null),
-        new("Room for the game", $"The game goes to {(shell.Work.DriveName is { } d ? $"your drive “{d}”" : "this Mac")}{(shell.Settings.Free.Length > 0 ? $", {shell.Settings.Free}" : "")}. Big games can take 100 GB and more.", null),
+        s.FromMacSteam ? new("Room for the game", "Steam for Mac puts it into its own library, not on Gamey’s drive. You can choose the place in Steam.", null)
+        : s.MacStore is not null ? new("Room for the game", $"The App Store puts it on this Mac’s own disk{(Core.Storage.StorageLocation.FreeBytes("/Applications") is { } room ? $", {Format.Size(room)} free" : "")}. Games often download much more when they first start.", null)
+        : new("Room for the game", $"The game goes to {(shell.Work.DriveName is { } d ? $"your drive “{d}”" : "this Mac")}{(shell.Settings.Free.Length > 0 ? $", {shell.Settings.Free}" : "")}. Big games can take 100 GB and more.", null),
     ];
     /// <summary>The recipe has better settings than the ones this game was set up with.</summary>
     public bool OffersUpdate => ShowsOptions && Setup is { NewerRecipe: true } && _versions is not null;
@@ -258,7 +269,7 @@ public sealed partial class GamePageViewModel(ShellViewModel shell) : ViewModelB
     public void Update()
     {
         Stores = Item is not { } g ? [] : g.Setups.Select((s, i) => new Choice(s.Store, i == SetupIndex, new RelayCommand(() => { Show(Item, i); shell.ShowAll(); }))).ToList();
-        Panes = Away ? [] : new[] { (GamePane.Overview, "Overview"), (GamePane.Versions, "Versions"), (GamePane.Bottle, "Programs and files") }.Where(p => HasBottle || p.Item1 != GamePane.Bottle)
+        Panes = Away ? [] : new[] { (GamePane.Overview, "Overview"), (GamePane.Versions, "Versions"), (GamePane.Bottle, "Programs and files") }.Where(p => HasBottle && Setup?.Mac != true || p.Item1 != GamePane.Bottle)
             .Select(p => new Choice(p.Item2, Pane == p.Item1, new RelayCommand(() => { _pane = p.Item1; foreach (var f in Fixes) f.Reset(); shell.ShowAll(); }))).ToList();
         BottleChoices = Setup is not { } st ? [] : st.Bottles.Select(b => new Choice(b.Slug, b.Slug == st.Slug, new RelayCommand(() => PickBottle(st, b)))).ToList();
         BuildVersions();
@@ -405,7 +416,7 @@ public sealed partial class GamePageViewModel(ShellViewModel shell) : ViewModelB
         switch (Stage)
         {
             case Stage.Ready: return PlayAsync(g, s);
-            case Stage.Prepared: return s.Steam ? DownloadAsync(g, s) : InstallerAsync(g, s);
+            case Stage.Prepared: return s.Steam ? DownloadAsync(g, s) : s.MacStore is not null ? OpenStoreAsync(g, s) : InstallerAsync(g, s);
             default:
                 var version = _chosen.GetValueOrDefault(s.Recipe) ?? (_versions is { } v && _versionsOf is not null ? v.Used(null) : null);
                 shell.Install(g, SetupIndex, version?.Usable, newest: version?.IsNewest == true);
@@ -443,6 +454,14 @@ public sealed partial class GamePageViewModel(ShellViewModel shell) : ViewModelB
     {
         await shell.Steam.OpenAsync([$"steam://install/{s.SteamAppId}"]);
         _awaitedApp = s.SteamAppId;
+        shell.Work.Memory.Played(g.Id);
+    });
+
+    private Task OpenStoreAsync(GameItem g, SetupState s) => Do(s.FromMacSteam ? "Opening Steam…" : "Opening the App Store…", async () =>
+    {
+        if (s.Slug is not { } slug) return;
+        shell.Say(await shell.Work.Service.OpenStoreAsync(slug));
+        _awaitedApp = s.StoreAppId;
         shell.Work.Memory.Played(g.Id);
     });
 
@@ -638,6 +657,14 @@ public sealed partial class GamePageViewModel(ShellViewModel shell) : ViewModelB
         if (key == _fixesOf) return;
         _fixesOf = key;
         if (Item is not { } g || Setup is not { } s) { Fixes = []; return; }
+        if (s.Mac)
+        {
+            var settings = new FixRow("Set it up again", "Renews Gamey’s settings for the game. The game itself isn’t touched.", "Set up", SetUpAgain);
+            Fixes = s is { FromMacSteam: true, StoreAppId: { } number }
+                ? [settings, new("Repair the game", "Steam compares the game’s files with the originals and downloads broken ones again.", "Repair", _ => Do("Opening Steam…", () => Core.Native.NativeApps.Shared.OpenSteamRepairAsync(number)))]
+                : s.MacStore is not null ? [settings, new("See it in the App Store", "For updates, or to download the game again.", "Open", _ => OpenStoreAsync(g, s))] : [settings];
+            return;
+        }
         var again = s.Steam ? "Your Steam download stays." : "The game has to be downloaded again.";
         Fixes =
         [

@@ -29,7 +29,9 @@ internal static class BottleCommands
                 if (c.Has("--json"))
                 {
                     var running = await RunningBottles.FindAsync(all);
-                    Console.WriteLine(StatusJson.Write(StatusJson.Bottles(all, running, service.Home)));
+                    var withApp = new HashSet<string>();
+                    foreach (var b in all) if (await service.MacAppAsync(b, c.Cancel) is not null) withApp.Add(b.Slug);
+                    Console.WriteLine(StatusJson.Write(StatusJson.Bottles(all, running, service.Home, withApp)));
                     return 0;
                 }
                 if (all.Count == 0) Console.WriteLine("No bottles yet. Set a game up:  gamey install <game>   (see: gamey games)");
@@ -97,8 +99,14 @@ internal static class BottleCommands
             case "delete":
             {
                 var name = c.Pos(2, "bottle name");
-                service.Get(name);
-                if (!Confirmed(c, $"Delete bottle '{name}' and everything in it (including mods)?")) return 1;
+                var settings = service.Get(name).Config.Settings;
+                var game = c.Has("--with-game");
+                if (game && !settings.IsMacOS) throw new BottleException("--with-game is for Mac games. A Windows game is deleted with its bottle, a Windows game from Steam in Steam.");
+                if (!Confirmed(c, !settings.IsMacOS ? $"Delete bottle '{name}' and everything in it (including mods)?"
+                    : game ? $"Delete '{name}' and the game itself?" : $"Delete Gamey's settings for '{name}'? The game stays installed.")) return 1;
+                if (game)
+                    Console.WriteLine(!await service.RemoveAppAsync(name, c.Cancel) ? "The game isn't installed."
+                        : settings.Store == Core.Recipes.Stores.Steam ? "Steam asks to uninstall the game. Click Uninstall there." : "The game is in the Trash.");
                 service.Delete(name);
                 Console.WriteLine($"Deleted '{name}'.");
                 return 0;

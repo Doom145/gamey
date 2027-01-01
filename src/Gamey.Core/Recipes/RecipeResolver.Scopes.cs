@@ -22,12 +22,14 @@ public sealed partial class RecipeResolver
     {
         var res = ctx.Res;
         var facts = new FixScope.RecipeFacts(res.GameProgram, res.GameEngine, res.GraphicsApi,
-            ctx.Merged.TryGetValue("wine.sync", out var sync) ? sync.Last.Text : null);
+            ctx.Merged.TryGetValue("wine.sync", out var sync) ? sync.Last.Text : null, res.Platform);
         var warned = new HashSet<string>();
         // features and options first, so a patch isn't reported again when the feature that brought it already was
         foreach (var use in ctx.Scoped.OrderBy(u => u.What.StartsWith("patch ") ? 1 : 0))
         {
             if (use.What.StartsWith("patch ") && warned.Contains(use.Feature)) continue;
+            if (use.What.StartsWith("feature ") && !use.Scope.Fits(res.Platform)) { warned.Add(use.Feature); continue; }   // an error already, from CheckPlatform
+            if (!use.What.StartsWith("feature ") && res.IsMacOS && use.Scope.Of("platform").Count == 0) continue;   // an option says only what differs from its feature
             if (use.Scope.Mismatch(facts) is not { } why) continue;
             warned.Add(use.Feature);
             Report(ctx, res.Tree, Severity.Warning, $"{char.ToUpperInvariant(use.What[0])}{use.What[1..]} may not fit this game: {why}.", use.File, use.Line,
@@ -116,6 +118,7 @@ public sealed partial class RecipeResolver
         var problems = new List<(string Message, int Line)>();
         if (Child(root, "scope") is { } sn) scope = FixScope.Parse(sn, problems);
 
+        if (scope?.Of("platform").Contains(Platforms.MacOS) == true) NeedsMacOSProtocol(root, "scope: platform: macos", path, LineOf(root, "scope"), node, ctx);
         var info = new FixInfo { Name = feature, File = path, Version = version, Scope = scope, Body = RecipeLock.Canonical(root, RecipeLock.FeatureWordsOnly) };
         if (Child(root, "options") is YamlMappingNode opts)
             foreach (var (k, o) in opts.Children)

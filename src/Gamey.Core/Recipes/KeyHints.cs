@@ -19,8 +19,14 @@ public static class KeyHints
     /// <summary>Keys every kind of file may have to show a picture: a file next to the recipe, an https link, or a data: URI.</summary>
     public static readonly string[] IconKeys = ["icon", "icon_sha256"];
 
-    /// <summary>The recipe protocol this Gamey understands (docs/protocol.md). A file without `protocol:` is protocol 1.</summary>
-    public const int CurrentProtocol = 1;
+    /// <summary>The newest recipe protocol this Gamey understands (docs/protocol.md). A file without `protocol:` is protocol 1.</summary>
+    public const int CurrentProtocol = 2;
+
+    /// <summary>What new files and locks are written in: the oldest protocol that can say it, so older Gameys can read them too.</summary>
+    public const int UsualProtocol = 1;
+
+    /// <summary>The protocol that brought `platform: macos`. An older Gamey would take such a file for a Windows game.</summary>
+    public const int MacOSProtocol = 2;
 
     /// <summary>Every top-level place may say which protocol it is written in.</summary>
     public static readonly string[] ProtocolKeys = ["protocol"];
@@ -33,7 +39,7 @@ public static class KeyHints
 
     private static Dictionary<string, string[]> Places => new()
     {
-        ["@recipe"] = ["name", "description", "author", "kind", "wip", "engine", "game_program", "game_engine", "graphics_api", "uses", "shader_warmup", "wine", "environment", "dll_overrides", "registry", "files", "processes", "setup", "launch", "scripts"],
+        ["@recipe"] = ["name", "description", "author", "kind", "wip", "platform", "store", "engine", "game_program", "game_engine", "graphics_api", "uses", "shader_warmup", "wine", "environment", "dll_overrides", "registry", "files", "processes", "setup", "launch", "scripts"],
         ["@feature"] = ["name", "description", "author", "kind", "version", "scope", "extends", "uses", "needs_engine", "swaps_engine", "conflicts", "patches", "tests", "native", "wine_dlls", "debug", "options", "wine", "environment", "dll_overrides", "registry", "files", "processes", "setup", "launch", "scripts"],
         ["native"] = ["name", "language", "output", "arch", "file", "install", "source"],
         ["shader-warmup"] = ["extractor", "game", "data", "blocks", "version", "jobs", "tiers"],
@@ -42,7 +48,7 @@ public static class KeyHints
         ["@patch"] = ["name", "description", "author", "kind", "version", "scope", "target", "base", "license", "source", "after", "provides"],
         ["@engine"] = ["name", "description", "author", "kind", "base", "architecture", "needs", "dependencies", "build", "environment", "provides"],
         ["@test"] = ["name", "description", "author", "kind", "type", "checks", "program", "libraries", "driver", "input", "runs", "arms", "metrics"],
-        ["@game"] = ["name", "description", "author", "kind", "wip", "installs"],
+        ["@game"] = ["name", "description", "author", "kind", "wip", "free", "installs"],
         ["@lock"] = ["name", "description", "author", "kind", "recipe", "tested", "note", "engine", "runtimes", "features", "patches"],
         ["game-install"] = ["name", "recipe", "description"],
         ["test-check"] = ["id", "level"],
@@ -58,7 +64,8 @@ public static class KeyHints
         ["download-step"] = ["url", "sha256", "as"],
         ["@runtime"] = ["name", "description", "author", "kind", "license_notice", "versions"],
         ["wine"] = ["version", "sync", "architecture", "windows_version", "program"],
-        ["launch"] = ["program", "arguments"],
+        ["launch"] = ["program", "app", "arguments"],
+        ["store"] = ["name", "app_id"],
         ["scripts"] = ["after_setup", "before_launch", "after_exit"],
         ["uses"] = ["recipe", "runtime", "feature", "version", "options"],
         ["version"] = ["download", "open", "copy", "into", "options"],
@@ -111,8 +118,14 @@ public static class KeyHints
 
     private static readonly Dictionary<string, string> Help = new()
     {
-        ["protocol"] = "Which version of the recipe format this file is written in (1 today). Leave it out and Gamey reads it as 1. A number higher than Gamey knows means the file needs a newer Gamey.",
+        ["protocol"] = "Which version of the recipe format this file is written in (1; 2 for platform: macos). Leave it out and Gamey reads it as 1. A number higher than Gamey knows means the file needs a newer Gamey.",
         ["uses"] = "Other recipes, features and runtimes this one builds on.",
+        ["free"] = "true when the game costs nothing to get and play, in every install listed (in-game purchases don't count, a demo or trial does not make it free). The app marks it and can show only free games.",
+        ["platform"] = "What the game runs on: windows (in Wine, the default) or macos (a Mac app, started without Wine; needs protocol: 2).",
+        ["store"] = "Where the game comes from: name (steam, app-store, battlenet, …) and, where the store has one, the game's app_id there. With platform it is exact: steam on windows is the shared Steam in Wine, steam on macos is Steam for Mac.",
+        ["store.name"] = "The store or launcher the game comes from.",
+        ["store.app_id"] = "The game's id in that store, in quotes: the number in its Steam or App Store address.",
+        ["launch.app"] = "For platform: macos: the bundle id of the Mac app to start, e.g. com.example.game. Leave it out for Steam games: Gamey finds them by their app_id.",
         ["game_program"] = "The file name of the game's own program (e.g. Overwatch.exe). Features that treat the game specially (Game Mode, mouselook) use it as {game_program}.",
         ["shader_warmup"] = "Lets Gamey compile the game's shaders before it starts, so the first time something new appears on screen it doesn't stutter. Says where the game keeps its shader assets (data), how its version is told (version) and how many threads to use (jobs). Needs the shader-warmup feature.",
         ["game_engine"] = "The game engine the game is made with (unity, unreal, …). Features whose scope names another engine get a warning.",
